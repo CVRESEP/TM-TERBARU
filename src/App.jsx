@@ -142,6 +142,13 @@ export default function App() {
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   const isSyncingRef = useRef(false);
 
+  // Sync browser tab title with companyName & appSubtitle from settings
+  useEffect(() => {
+    const company = settings?.companyName || DEFAULT_SETTINGS.companyName;
+    const subtitle = settings?.appSubtitle || DEFAULT_SETTINGS.appSubtitle;
+    document.title = subtitle ? `${company} - ${subtitle}` : company;
+  }, [settings?.companyName, settings?.appSubtitle]);
+
   // Restore session on first load (verify server session if Cloudflare Worker is active)
   useEffect(() => {
     const savedSession = sessionStorage.getItem(SESSION_KEY);
@@ -1761,7 +1768,7 @@ export default function App() {
 
   // ── SHOW LOGIN if not authenticated ──
   if (!currentUser) {
-    return <LoginPage usersList={usersList} onLogin={handleLogin} />;
+    return <LoginPage usersList={usersList} onLogin={handleLogin} settings={settings} />;
   }
 
   const filterByBranch = (list) => {

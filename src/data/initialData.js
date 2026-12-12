@@ -24,7 +24,7 @@ export const DEFAULT_USERS = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  companyName: 'UD TANI MAKMUR BARU',
+  companyName: 'PT TANI MAKMUR TUNAS MUDA',
   appSubtitle: 'Sistem Informasi Distribusi Pupuk Bersubsidi',
   branch1Name: 'Magetan',
   branch2Name: 'Sragen',

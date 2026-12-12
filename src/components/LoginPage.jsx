@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { DEFAULT_USERS } from '../data/initialData';
 import { loginViaApi } from '../services/tursoService';
 
-export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
+export default function LoginPage({ onLogin, usersList = DEFAULT_USERS, settings = {} }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -64,10 +64,10 @@ export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
           textAlign: 'center',
         }}>
           <h1 style={{ color: '#ffffff', fontSize: '20px', fontWeight: 800, margin: 0 }}>
-            UD TANI MAKMUR BARU
+            {settings?.companyName || 'PT TANI MAKMUR TUNAS MUDA'}
           </h1>
           <p style={{ color: '#bbf7d0', fontSize: '12px', margin: '4px 0 0 0' }}>
-            Sistem Informasi Distribusi Pupuk Bersubsidi
+            {settings?.appSubtitle || 'Sistem Informasi Distribusi Pupuk Bersubsidi'}
           </p>
         </div>
 
