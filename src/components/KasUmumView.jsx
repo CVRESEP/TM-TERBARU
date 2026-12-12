@@ -11,6 +11,7 @@ export default function KasUmumView({
   kasUmumList = [],
   onAddKasUmum,
   onDeleteKasUmum,
+  onDeleteMultiple,
   settings,
   onImportModuleData,
   onTransferKas,
@@ -236,7 +237,10 @@ export default function KasUmumView({
               className="btn-danger" 
               style={{ fontSize: '12px', padding: '5px 12px', fontWeight: 800 }}
               onClick={() => {
-                if (window.confirm(`Yakin ingin menghapus ${selectedIds.length} data kas umum terpilih?`)) {
+                if (onDeleteMultiple) {
+                  onDeleteMultiple('kas_umum', selectedIds);
+                  setSelectedIds([]);
+                } else if (window.confirm(`Yakin ingin menghapus ${selectedIds.length} data kas umum terpilih?`)) {
                   selectedIds.forEach(id => onDeleteKasUmum(id));
                   setSelectedIds([]);
                 }

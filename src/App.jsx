@@ -1653,6 +1653,8 @@ export default function App() {
         let sl = penyaluranList;
         let pay = payments;
         let dep = deposits;
+        let ku = kasUmumList;
+        let ka = kasAngkutanList;
 
         const deletions = [];
         if (type === 'penebusan') {
@@ -1669,6 +1671,12 @@ export default function App() {
           deletions.push({ tableName: 'deposits', ids: dep.filter(item => idSet.has(item.id)).map(item => item.id) });
           pay = pay.filter(item => !idSet.has(item.id));
           dep = dep.filter(item => !idSet.has(item.id));
+        } else if (type === 'kas_umum') {
+          deletions.push({ tableName: 'kas_umum', ids: ku.filter(item => idSet.has(item.id)).map(item => item.id) });
+          ku = ku.filter(item => !idSet.has(item.id));
+        } else if (type === 'kas_angkutan') {
+          deletions.push({ tableName: 'kas_angkutan', ids: ka.filter(item => idSet.has(item.id)).map(item => item.id) });
+          ka = ka.filter(item => !idSet.has(item.id));
         }
 
         setPenebusanList(p);
@@ -1676,7 +1684,12 @@ export default function App() {
         setPenyaluranList(sl);
         setPayments(pay);
         setDeposits(dep);
-        saveData(settings, fertilizers, suppliers, kiosks, p, d, sl, pay, dep, drivers, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+        setKasUmumList(ku);
+        setKasAngkutanList(ka);
+        saveData(settings, fertilizers, suppliers, kiosks, p, d, sl, pay, dep, drivers, usersList, activityLogs, activeTab, selectedBranch, ka, ku, {
+          showModal: true,
+          title: 'Hapus Massal',
+          successMessage: `${ids.length} data terpilih berhasil dihapus dari Turso Cloud.`,
           deletions
         });
         setConfirmConfig(null);
@@ -1813,23 +1826,64 @@ export default function App() {
       variant: 'danger',
       message: 'Apakah Anda yakin ingin menghapus catatan transaksi Kas Umum ini?',
       confirmText: 'Ya, Hapus Data',
-      onConfirm: () => {
+      onConfirm: async () => {
         const updated = kasUmumList.filter(i => i.id !== id);
         setKasUmumList(updated);
-        // Delete requires full sync, do it in background
-        logActionAndSave('HAPUS_KAS_UMUM', `Hapus Kas Umum ID: ${id}`, { newKasUmum: updated }, {
-          showModal: false,
-          deletions: [{ tableName: 'kas_umum', ids: [id] }]
-        });
-        
+        setConfirmConfig(null);
+        saveLocalOnly({ kasUmumList: updated });
+
         setSyncModalState({
           isOpen: true,
-          stage: 'completed',
-          title: 'Hapus Berhasil',
-          message: 'Data telah dihapus. Sinkronisasi Turso berjalan di latar belakang.',
+          stage: 'syncing',
+          title: 'Menghapus Kas Umum',
+          message: 'Menghapus data dari Turso Cloud Database...',
           details: null
         });
-        setConfirmConfig(null);
+
+        isSyncingRef.current = true;
+        try {
+          await deleteFromTurso([{ tableName: 'kas_umum', ids: [id] }]);
+          const logEntry = {
+            id: `LOG-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+            timestamp: new Date().toISOString(),
+            user: currentUser?.name || currentUser?.username || 'Sistem',
+            role: currentUser?.role || '-',
+            action: 'HAPUS_KAS_UMUM',
+            details: `Hapus Kas Umum ID: ${id}`
+          };
+          const updatedLogs = [logEntry, ...activityLogs].slice(0, 500);
+          setActivityLogs(updatedLogs);
+          saveLocalOnly({ kasUmumList: updated, activityLogs: updatedLogs });
+          syncPartialDataToTurso('activity_logs', [logEntry], 'append').catch(() => null);
+
+          setTursoSyncState({
+            status: 'connected',
+            lastSyncedAt: new Date(),
+            errorMessage: null
+          });
+          setSyncModalState({
+            isOpen: true,
+            stage: 'completed',
+            title: 'Hapus Berhasil',
+            message: 'Data Kas Umum telah dihapus permanen dari Turso Cloud.',
+            details: null
+          });
+        } catch (err) {
+          setTursoSyncState(prev => ({
+            status: 'error',
+            lastSyncedAt: prev.lastSyncedAt,
+            errorMessage: err.message
+          }));
+          setSyncModalState({
+            isOpen: true,
+            stage: 'error',
+            title: 'Hapus Terkendala',
+            message: `Data terhapus di lokal, tetapi gagal menghapus di Turso: ${err.message}`,
+            details: null
+          });
+        } finally {
+          isSyncingRef.current = false;
+        }
       }
     });
   };
@@ -1970,6 +2024,7 @@ export default function App() {
             kasUmumList={kasUmumList}
             onAddKasUmum={handleAddKasUmum}
             onDeleteKasUmum={handleDeleteKasUmum}
+            onDeleteMultiple={handleDeleteMultiple}
             settings={settings}
             onImportModuleData={settings?.migrationMode ? handleImportModuleData : null}
             onTransferKas={handleTransferKas}
