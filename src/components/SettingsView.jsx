@@ -50,7 +50,14 @@ export default function SettingsView({
   const [importStatus, setImportStatus] = useState('');
 
   // Turso Database states (opsional untuk override lokal; di Cloudflare Pages dikelola via Environment Variables server)
-  const [tursoDbUrl, setTursoDbUrl] = useState(() => localStorage.getItem('TURSO_DATABASE_URL') || '');
+  const [tursoDbUrl, setTursoDbUrl] = useState(() => {
+    const saved = localStorage.getItem('TURSO_DATABASE_URL') || '';
+    if (saved && !/^https?:\/\/|^libsql:\/\//i.test(saved)) {
+      localStorage.removeItem('TURSO_DATABASE_URL');
+      return '';
+    }
+    return saved;
+  });
   const [tursoDbToken, setTursoDbToken] = useState(() => localStorage.getItem('TURSO_AUTH_TOKEN') || '');
   const [tursoSyncStatus, setTursoSyncStatus] = useState('');
 
@@ -743,8 +750,10 @@ export default function SettingsView({
               <label className="form-label">TURSO DATABASE URL:</label>
               <input
                 type="text"
+                name="turso_db_url_override"
+                autoComplete="off"
                 className="form-input"
-                placeholder="Contoh: libsql://db-name-org.turso.io"
+                placeholder="Kosongkan jika memakai Cloudflare Environment Variables"
                 value={tursoDbUrl}
                 onChange={(e) => {
                   setTursoDbUrl(e.target.value);
@@ -756,8 +765,10 @@ export default function SettingsView({
               <label className="form-label">TURSO AUTH TOKEN:</label>
               <input
                 type="password"
+                name="turso_auth_token_override"
+                autoComplete="new-password"
                 className="form-input"
-                placeholder="Masukkan Auth Token Turso Anda"
+                placeholder="Kosongkan jika memakai Cloudflare Environment Variables"
                 value={tursoDbToken}
                 onChange={(e) => {
                   setTursoDbToken(e.target.value);

@@ -15,10 +15,14 @@ function formatTursoUrl(url) {
   return formatted;
 }
 
+function isValidTursoUrl(url) {
+  return /^https?:\/\/|^libsql:\/\//i.test(String(url || '').trim());
+}
+
 function getDirectConfig(config = {}) {
-  const getLocal = (key) => (typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null);
-  const dbUrl = formatTursoUrl(config.tursoUrl || getLocal('TURSO_DATABASE_URL') || '');
-  const dbToken = config.tursoToken || getLocal('TURSO_AUTH_TOKEN') || '';
+  const rawUrl = String(config.tursoUrl || '').trim();
+  const dbUrl = isValidTursoUrl(rawUrl) ? formatTursoUrl(rawUrl) : '';
+  const dbToken = String(config.tursoToken || '').trim();
   return { dbUrl, dbToken };
 }
 
