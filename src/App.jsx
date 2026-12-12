@@ -18,7 +18,7 @@ import PrintPreviewModal from './components/PrintPreviewModal';
 import ModalNotification from './components/ModalNotification';
 import ImportProgressModal from './components/ImportProgressModal';
 import SyncProgressModal from './components/SyncProgressModal';
-import { syncDataToTurso, fetchDataFromTurso, syncPartialDataToTurso, logoutViaApi, checkSessionViaApi } from './services/tursoService';
+import { syncDataToTurso, fetchDataFromTurso, syncPartialDataToTurso, deleteFromTurso, logoutViaApi, checkSessionViaApi } from './services/tursoService';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -466,7 +466,22 @@ export default function App() {
         if (newKasUmum !== kasUmumList) changedTables.push('kas_umum');
         if (newLogs !== activityLogs) changedTables.push('activity_logs');
 
-        syncDataToTurso(payload, {}, changedTables)
+        const deletions = Array.isArray(syncOptions?.deletions) ? syncOptions.deletions : [];
+        const deletedTableSet = new Set(deletions.map(d => d.tableName));
+        const skipTableSet = new Set(Array.isArray(syncOptions?.skipTables) ? syncOptions.skipTables : []);
+        const tablesToSync = changedTables.filter(t => !deletedTableSet.has(t) && !skipTableSet.has(t));
+
+        isSyncingRef.current = true;
+        const runSync = async () => {
+          if (deletions.length > 0) {
+            await deleteFromTurso(deletions);
+          }
+          if (tablesToSync.length > 0) {
+            await syncDataToTurso(payload, {}, tablesToSync);
+          }
+        };
+
+        runSync()
           .then(() => {
             setTursoSyncState({
               status: 'connected',
@@ -501,6 +516,9 @@ export default function App() {
                 details: null
               });
             }
+          })
+          .finally(() => {
+            isSyncingRef.current = false;
           });
       }
     } catch (e) {
@@ -807,7 +825,9 @@ export default function App() {
       onConfirm: () => {
         const updated = fertilizers.filter(f => f.id !== id);
         setFertilizers(updated);
-        saveData(settings, updated, suppliers, kiosks, penebusanList, doList, penyaluranList, payments, deposits, drivers);
+        saveData(settings, updated, suppliers, kiosks, penebusanList, doList, penyaluranList, payments, deposits, drivers, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+          deletions: [{ tableName: 'fertilizers', ids: [id] }]
+        });
         setConfirmConfig(null);
       }
     });
@@ -987,6 +1007,11 @@ export default function App() {
         message: confirmMsg,
         confirmText: 'Ya, Hapus Semua Data Linked',
         onConfirm: () => {
+          const removedPenIds = p.filter(i => i.id === id).map(i => i.id);
+          const removedDoIds = d.filter(i => linkedDoIds.has(i.id) || i.doNo === targetDoNo).map(i => i.id);
+          const removedSalurIds = sl.filter(i => linkedSalurIds.has(i.id) || i.doNo === targetDoNo).map(i => i.id);
+          const removedPayIds = pay.filter(i => linkedSalurIds.has(i.penyaluranId) || i.doNo === targetDoNo).map(i => i.id);
+
           p = p.filter(i => i.id !== id);
           d = d.filter(i => !linkedDoIds.has(i.id) && i.doNo !== targetDoNo);
           sl = sl.filter(i => !linkedSalurIds.has(i.id) && i.doNo !== targetDoNo);
@@ -996,7 +1021,14 @@ export default function App() {
           setDoList(d);
           setPenyaluranList(sl);
           setPayments(pay);
-          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv);
+          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+            deletions: [
+              { tableName: 'penebusan', ids: removedPenIds },
+              { tableName: 'do_expenses', ids: removedDoIds },
+              { tableName: 'penyaluran', ids: removedSalurIds },
+              { tableName: 'payments', ids: removedPayIds }
+            ]
+          });
           setConfirmConfig(null);
         }
       });
@@ -1029,6 +1061,10 @@ export default function App() {
         message: confirmMsg,
         confirmText: 'Ya, Hapus DO & Data Linked',
         onConfirm: () => {
+          const removedDoIds = d.filter(i => i.id === id).map(i => i.id);
+          const removedSalurIds = sl.filter(i => linkedSalurIds.has(i.id) || i.doNo === targetDoNo).map(i => i.id);
+          const removedPayIds = pay.filter(i => linkedSalurIds.has(i.penyaluranId) || i.doNo === targetDoNo).map(i => i.id);
+
           d = d.filter(i => i.id !== id);
           sl = sl.filter(i => !linkedSalurIds.has(i.id) && i.doNo !== targetDoNo);
           pay = pay.filter(i => !linkedSalurIds.has(i.penyaluranId) && i.doNo !== targetDoNo);
@@ -1036,7 +1072,13 @@ export default function App() {
           setDoList(d);
           setPenyaluranList(sl);
           setPayments(pay);
-          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv);
+          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+            deletions: [
+              { tableName: 'do_expenses', ids: removedDoIds },
+              { tableName: 'penyaluran', ids: removedSalurIds },
+              { tableName: 'payments', ids: removedPayIds }
+            ]
+          });
           setConfirmConfig(null);
         }
       });
@@ -1064,17 +1106,27 @@ export default function App() {
         message: confirmMsg,
         confirmText: 'Ya, Hapus Data',
         onConfirm: () => {
-          sl = sl.filter(i => i.id !== id && i.penyaluranNo !== targetSalurNo && i.nomorPenyaluran !== targetSalurNo);
-          pay = pay.filter(i => 
-            i.penyaluranId !== id && 
-            i.penyaluranId !== targetSalurNo &&
-            i.nomorPenyaluran !== targetSalurNo &&
-            i.penyaluranNo !== targetSalurNo
-          );
+          const isTargetSalur = (i) => i.id === id || i.penyaluranNo === targetSalurNo || i.nomorPenyaluran === targetSalurNo;
+          const isTargetPay = (i) =>
+            i.penyaluranId === id ||
+            i.penyaluranId === targetSalurNo ||
+            i.nomorPenyaluran === targetSalurNo ||
+            i.penyaluranNo === targetSalurNo;
+
+          const removedSalurIds = sl.filter(isTargetSalur).map(i => i.id);
+          const removedPayIds = pay.filter(isTargetPay).map(i => i.id);
+
+          sl = sl.filter(i => !isTargetSalur(i));
+          pay = pay.filter(i => !isTargetPay(i));
 
           setPenyaluranList(sl);
           setPayments(pay);
-          logActionAndSave('HAPUS_PENYALURAN', `Hapus Penyaluran ${targetSalurNo}`, { newSalur: sl, newPay: pay });
+          logActionAndSave('HAPUS_PENYALURAN', `Hapus Penyaluran ${targetSalurNo}`, { newSalur: sl, newPay: pay }, {
+            deletions: [
+              { tableName: 'penyaluran', ids: removedSalurIds },
+              { tableName: 'payments', ids: removedPayIds }
+            ]
+          });
           setConfirmConfig(null);
         }
       });
@@ -1088,7 +1140,9 @@ export default function App() {
         onConfirm: () => {
           k = k.filter(i => i.id !== id);
           setKiosks(k);
-          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv);
+          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+            deletions: [{ tableName: 'kiosks', ids: [id] }]
+          });
           setConfirmConfig(null);
         }
       });
@@ -1102,7 +1156,9 @@ export default function App() {
         onConfirm: () => {
           s = s.filter(i => i.id !== id);
           setSuppliers(s);
-          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv);
+          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+            deletions: [{ tableName: 'suppliers', ids: [id] }]
+          });
           setConfirmConfig(null);
         }
       });
@@ -1116,7 +1172,9 @@ export default function App() {
         onConfirm: () => {
           drv = drv.filter(i => i.id !== id);
           setDrivers(drv);
-          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv);
+          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+            deletions: [{ tableName: 'drivers', ids: [id] }]
+          });
           setConfirmConfig(null);
         }
       });
@@ -1222,7 +1280,7 @@ export default function App() {
           settings, fertilizers, suppliers, kiosks, penebusanList, doList,
           updatedSalur, updatedPay, deposits, drivers, usersList, activityLogs,
           activeTab, selectedBranch, kasAngkutanList, kasUmumList,
-          { showModal: false }
+          { showModal: false, deletions: [{ tableName: 'payments', ids: [id] }], skipTables: ['penyaluran'] }
         );
         setConfirmConfig(null);
 
@@ -1571,7 +1629,9 @@ export default function App() {
       onConfirm: () => {
         const updatedDep = deposits.filter(d => d.id !== id);
         setDeposits(updatedDep);
-        saveData(settings, fertilizers, suppliers, kiosks, penebusanList, doList, penyaluranList, payments, updatedDep, drivers);
+        saveData(settings, fertilizers, suppliers, kiosks, penebusanList, doList, penyaluranList, payments, updatedDep, drivers, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+          deletions: [{ tableName: 'deposits', ids: [id] }]
+        });
         setConfirmConfig(null);
       }
     });
@@ -1594,13 +1654,19 @@ export default function App() {
         let pay = payments;
         let dep = deposits;
 
+        const deletions = [];
         if (type === 'penebusan') {
+          deletions.push({ tableName: 'penebusan', ids: p.filter(item => idSet.has(item.id)).map(item => item.id) });
           p = p.filter(item => !idSet.has(item.id));
         } else if (type === 'do') {
+          deletions.push({ tableName: 'do_expenses', ids: d.filter(item => idSet.has(item.id)).map(item => item.id) });
           d = d.filter(item => !idSet.has(item.id));
         } else if (type === 'penyaluran') {
+          deletions.push({ tableName: 'penyaluran', ids: sl.filter(item => idSet.has(item.id)).map(item => item.id) });
           sl = sl.filter(item => !idSet.has(item.id));
         } else if (type === 'payment_deposit') {
+          deletions.push({ tableName: 'payments', ids: pay.filter(item => idSet.has(item.id)).map(item => item.id) });
+          deletions.push({ tableName: 'deposits', ids: dep.filter(item => idSet.has(item.id)).map(item => item.id) });
           pay = pay.filter(item => !idSet.has(item.id));
           dep = dep.filter(item => !idSet.has(item.id));
         }
@@ -1610,7 +1676,9 @@ export default function App() {
         setPenyaluranList(sl);
         setPayments(pay);
         setDeposits(dep);
-        saveData(settings, fertilizers, suppliers, kiosks, p, d, sl, pay, dep, drivers);
+        saveData(settings, fertilizers, suppliers, kiosks, p, d, sl, pay, dep, drivers, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+          deletions
+        });
         setConfirmConfig(null);
       }
     });
@@ -1674,7 +1742,10 @@ export default function App() {
         const updated = kasAngkutanList.filter(i => i.id !== id);
         setKasAngkutanList(updated);
         // Delete requires full sync to clean up Turso records, do it in background
-        logActionAndSave('HAPUS_KAS_ANGKUTAN', `Hapus Kas Angkutan ID: ${id}`, { newKasAngkut: updated }, { showModal: false });
+        logActionAndSave('HAPUS_KAS_ANGKUTAN', `Hapus Kas Angkutan ID: ${id}`, { newKasAngkut: updated }, {
+          showModal: false,
+          deletions: [{ tableName: 'kas_angkutan', ids: [id] }]
+        });
         
         // Give immediate UI feedback
         setSyncModalState({
@@ -1746,7 +1817,10 @@ export default function App() {
         const updated = kasUmumList.filter(i => i.id !== id);
         setKasUmumList(updated);
         // Delete requires full sync, do it in background
-        logActionAndSave('HAPUS_KAS_UMUM', `Hapus Kas Umum ID: ${id}`, { newKasUmum: updated }, { showModal: false });
+        logActionAndSave('HAPUS_KAS_UMUM', `Hapus Kas Umum ID: ${id}`, { newKasUmum: updated }, {
+          showModal: false,
+          deletions: [{ tableName: 'kas_umum', ids: [id] }]
+        });
         
         setSyncModalState({
           isOpen: true,

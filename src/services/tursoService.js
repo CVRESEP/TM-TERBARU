@@ -78,16 +78,85 @@ export async function checkSessionViaApi() {
   }
 }
 
+const TABLE_TO_PAYLOAD_KEY = {
+  settings: 'settings',
+  users: 'usersList',
+  fertilizers: 'fertilizers',
+  suppliers: 'suppliers',
+  drivers: 'drivers',
+  kiosks: 'kiosks',
+  penebusan: 'penebusanList',
+  do_expenses: 'doList',
+  penyaluran: 'penyaluranList',
+  payments: 'payments',
+  deposits: 'deposits',
+  kas_angkutan: 'kasAngkutanList',
+  kas_umum: 'kasUmumList',
+  activity_logs: 'activityLogs',
+};
+
+export async function deleteFromTurso(deletions = [], config = {}) {
+  const validDeletions = (Array.isArray(deletions) ? deletions : []).filter(
+    (d) => d?.tableName && Array.isArray(d?.ids) && d.ids.length > 0
+  );
+  if (validDeletions.length === 0) return { success: true };
+
+  const { dbUrl, dbToken } = getDirectConfig(config);
+  if (!config.tursoUrl && !dbUrl) {
+    const res = await fetch('/api/delete', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deletions: validDeletions }),
+    });
+    const data = await parseJsonSafe(res);
+    if (data) {
+      if (!res.ok || !data.success) {
+        const err = new Error(data.message || 'Gagal menghapus data di server.');
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+    throw new Error('Backend /api/delete belum tersedia.');
+  }
+
+  const client = createClient({ url: dbUrl, authToken: dbToken || undefined });
+  for (const entry of validDeletions) {
+    const ids = entry.ids.map((id) => String(id || '').trim()).filter(Boolean);
+    for (let i = 0; i < ids.length; i += 80) {
+      const chunk = ids.slice(i, i + 80);
+      const placeholders = chunk.map(() => '?').join(', ');
+      await client.execute({
+        sql: `DELETE FROM ${entry.tableName} WHERE id IN (${placeholders})`,
+        args: chunk,
+      });
+    }
+  }
+  return { success: true, mode: 'direct' };
+}
+
 export async function syncDataToTurso(fullData, config = {}, changedTables = null) {
   const { dbUrl, dbToken } = getDirectConfig(config);
 
   // Gunakan Cloudflare Worker (/api/sync) kecuali user secara eksplisit mengisi kredensial lokal
   if (!config.tursoUrl && !dbUrl) {
+    let payloadToSend = fullData;
+    if (Array.isArray(changedTables) && changedTables.length > 0 && fullData) {
+      payloadToSend = {};
+      for (const tbl of changedTables) {
+        const key = TABLE_TO_PAYLOAD_KEY[tbl];
+        if (key && fullData[key] !== undefined) {
+          payloadToSend[key] = fullData[key];
+        }
+      }
+    }
+
     const res = await fetch('/api/sync', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullData, changedTables }),
+      body: JSON.stringify({ fullData: payloadToSend, changedTables }),
     });
     const data = await parseJsonSafe(res);
     if (data) {
