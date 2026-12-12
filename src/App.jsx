@@ -216,7 +216,7 @@ export default function App() {
     }
   };
 
-  const pullDataFromTurso = async (isSilent = false) => {
+  const pullDataFromTurso = async (isSilent = false, rethrowOnError = false) => {
     if (isSyncingRef.current) return;
     if (isSilent && Date.now() - lastMutationAtRef.current < 4000) return;
 
@@ -335,6 +335,9 @@ export default function App() {
       if (!isDataLoaded) {
         loadLocalData();
       }
+      if (rethrowOnError) {
+        throw err;
+      }
     } finally {
       isSyncingRef.current = false;
     }
@@ -351,7 +354,7 @@ export default function App() {
     });
 
     try {
-      await pullDataFromTurso(true);
+      await pullDataFromTurso(true, true);
       setSyncModalState({
         isOpen: true,
         stage: 'completed',
