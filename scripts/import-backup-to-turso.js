@@ -104,8 +104,16 @@ async function main() {
     { id: 'USR-03', username: 'admin_magetan', password: 'magetan123', name: 'Admin Cabang Magetan', role: 'admin', branch: 'Magetan' },
     { id: 'USR-04', username: 'admin_sragen', password: 'sragen123', name: 'Admin Cabang Sragen', role: 'admin', branch: 'Sragen' }
   ];
-  const usersToImport = (Array.isArray(rawData.usersList) && rawData.usersList.length > 0) ? rawData.usersList : defaultUsers;
-  await upsertTable('users', usersToImport, ['id', 'username', 'password', 'name', 'role', 'branch']);
+  if (Array.isArray(rawData.usersList) && rawData.usersList.length > 0) {
+    await upsertTable('users', rawData.usersList, ['id', 'username', 'password', 'name', 'role', 'branch']);
+  } else {
+    const existingUsers = await client.execute('SELECT COUNT(*) AS cnt FROM users').catch(() => ({ rows: [{ cnt: 0 }] }));
+    if (Number(existingUsers.rows?.[0]?.cnt || 0) === 0) {
+      await upsertTable('users', defaultUsers, ['id', 'username', 'password', 'name', 'role', 'branch']);
+    } else {
+      console.log('ℹ️ Tabel users sudah ada di Turso, dilewati agar tidak menimpa akun/password aktif.');
+    }
+  }
   await upsertTable('fertilizers', rawData.fertilizers, ['id', 'name', 'priceBuy', 'priceSell', 'stock', 'supplier', 'branch']);
   await upsertTable('suppliers', rawData.suppliers, ['id', 'name', 'phone', 'address']);
   await upsertTable('drivers', rawData.drivers, ['id', 'name', 'phone', 'truckNumber', 'branch']);

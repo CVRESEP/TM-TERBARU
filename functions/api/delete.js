@@ -21,3 +21,4 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: err.message || 'Gagal menghapus data dari Turso.' }, 500);
   }
 }
+

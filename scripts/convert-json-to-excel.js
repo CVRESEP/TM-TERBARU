@@ -3,8 +3,8 @@ import path from 'path';
 import * as XLSX from 'xlsx';
 
 async function convertBackupToExcel() {
-  const jsonFile = 'Backup_Firestore_tani-makmur-zf400_2026-07-31.json';
-  const outputFile = 'Backup_Firestore_tani-makmur-zf400_2026-07-31.xlsx';
+  const jsonFile = process.argv[2] || 'Backup_Firestore_tani-makmur-zf400_2026-07-31.json';
+  const outputFile = process.argv[3] || jsonFile.replace(/\.json$/i, '.xlsx');
 
   console.log('📖 Membaca data JSON:', jsonFile);
   const rawData = JSON.parse(fs.readFileSync(path.resolve(jsonFile), 'utf8'));

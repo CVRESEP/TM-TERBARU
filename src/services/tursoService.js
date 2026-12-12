@@ -26,6 +26,14 @@ function getDirectConfig(config = {}) {
   return { dbUrl, dbToken };
 }
 
+function getLocalStorageDirectConfig() {
+  if (typeof localStorage === 'undefined') return { dbUrl: '', dbToken: '' };
+  const rawUrl = String(localStorage.getItem('TURSO_DATABASE_URL') || '').trim();
+  const dbUrl = isValidTursoUrl(rawUrl) ? formatTursoUrl(rawUrl) : '';
+  const dbToken = String(localStorage.getItem('TURSO_AUTH_TOKEN') || '').trim();
+  return { dbUrl, dbToken };
+}
+
 async function parseJsonSafe(res) {
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('application/json')) return null;
@@ -101,7 +109,7 @@ export async function deleteFromTurso(deletions = [], config = {}) {
   );
   if (validDeletions.length === 0) return { success: true };
 
-  const { dbUrl, dbToken } = getDirectConfig(config);
+  let { dbUrl, dbToken } = getDirectConfig(config);
   if (!config.tursoUrl && !dbUrl) {
     const res = await fetch('/api/delete', {
       method: 'POST',
@@ -118,7 +126,12 @@ export async function deleteFromTurso(deletions = [], config = {}) {
       }
       return data;
     }
-    throw new Error('Backend /api/delete belum tersedia.');
+    const localCfg = getLocalStorageDirectConfig();
+    if (!localCfg.dbUrl) {
+      throw new Error('Backend /api/delete belum tersedia. Untuk mode lokal, isi TURSO DATABASE URL & TOKEN di Pengaturan.');
+    }
+    dbUrl = localCfg.dbUrl;
+    dbToken = localCfg.dbToken;
   }
 
   const client = createClient({ url: dbUrl, authToken: dbToken || undefined });
@@ -137,7 +150,7 @@ export async function deleteFromTurso(deletions = [], config = {}) {
 }
 
 export async function syncDataToTurso(fullData, config = {}, changedTables = null) {
-  const { dbUrl, dbToken } = getDirectConfig(config);
+  let { dbUrl, dbToken } = getDirectConfig(config);
 
   // Gunakan Cloudflare Worker (/api/sync) kecuali user secara eksplisit mengisi kredensial lokal
   if (!config.tursoUrl && !dbUrl) {
@@ -167,7 +180,12 @@ export async function syncDataToTurso(fullData, config = {}, changedTables = nul
       }
       return data;
     }
-    throw new Error('Backend /api/sync belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
+    const localCfg = getLocalStorageDirectConfig();
+    if (!localCfg.dbUrl) {
+      throw new Error('Backend /api/sync belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
+    }
+    dbUrl = localCfg.dbUrl;
+    dbToken = localCfg.dbToken;
   }
 
   if (!dbUrl) {
@@ -227,7 +245,7 @@ export async function syncDataToTurso(fullData, config = {}, changedTables = nul
         }
       } catch {
         for (const stmt of chunk) {
-          await client.execute(stmt).catch(() => {});
+          await client.execute(stmt).catch(() => { });
         }
       }
     }
@@ -250,7 +268,7 @@ export async function syncDataToTurso(fullData, config = {}, changedTables = nul
         if (client.batch) await client.batch(chunk, 'write');
         else for (const stmt of chunk) await client.execute(stmt);
       } catch {
-        for (const stmt of chunk) await client.execute(stmt).catch(() => {});
+        for (const stmt of chunk) await client.execute(stmt).catch(() => { });
       }
     }
   }
@@ -278,7 +296,7 @@ export async function syncDataToTurso(fullData, config = {}, changedTables = nul
               await client.execute({
                 sql: `DELETE FROM ${tableName} WHERE id IN (${placeholders})`,
                 args: chunk,
-              }).catch(() => {});
+              }).catch(() => { });
             }
           }
         }
@@ -306,7 +324,7 @@ export async function syncDataToTurso(fullData, config = {}, changedTables = nul
 }
 
 export async function syncPartialDataToTurso(tableName, items, mode = 'append', config = {}, onProgress = null) {
-  const { dbUrl, dbToken } = getDirectConfig(config);
+  let { dbUrl, dbToken } = getDirectConfig(config);
 
   // Gunakan Cloudflare Worker (/api/sync-partial) jika tidak ada override lokal
   if (!config.tursoUrl && !dbUrl) {
@@ -342,7 +360,12 @@ export async function syncPartialDataToTurso(tableName, items, mode = 'append', 
       }
       return data;
     }
-    throw new Error('Backend /api/sync-partial belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
+    const localCfg = getLocalStorageDirectConfig();
+    if (!localCfg.dbUrl) {
+      throw new Error('Backend /api/sync-partial belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
+    }
+    dbUrl = localCfg.dbUrl;
+    dbToken = localCfg.dbToken;
   }
 
   if (!dbUrl) throw new Error('TURSO_DATABASE_URL belum dikonfigurasi.');
@@ -476,7 +499,7 @@ export async function syncPartialDataToTurso(tableName, items, mode = 'append', 
 }
 
 export async function fetchDataFromTurso(config = {}) {
-  const { dbUrl, dbToken } = getDirectConfig(config);
+  let { dbUrl, dbToken } = getDirectConfig(config);
 
   // Gunakan Cloudflare Worker (/api/data) jika tidak ada override lokal
   if (!config.tursoUrl && !dbUrl) {
@@ -493,7 +516,12 @@ export async function fetchDataFromTurso(config = {}) {
       }
       return data;
     }
-    throw new Error('Backend /api/data belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
+    const localCfg = getLocalStorageDirectConfig();
+    if (!localCfg.dbUrl) {
+      throw new Error('Backend /api/data belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
+    }
+    dbUrl = localCfg.dbUrl;
+    dbToken = localCfg.dbToken;
   }
 
   if (!dbUrl) {

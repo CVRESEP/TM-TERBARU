@@ -423,39 +423,83 @@ export default function SettingsView({
             <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '16px', backgroundColor: '#f9fafb' }}>
               <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: 700, color: '#111827' }}>1. Export Data Database (Backup)</h4>
               <p style={{ fontSize: '12px', color: '#6b7280', margin: '0 0 14px 0' }}>
-                Unduh seluruh data master, transaksi Penebusan, Pengeluaran DO, Penyaluran Kios, Pembayaran, serta Pengaturan ke dalam file format JSON.
+                Unduh seluruh data master, transaksi Penebusan, Pengeluaran DO, Penyaluran Kios, Pembayaran, Deposit, Kas, serta Pengaturan ke dalam 1 file <strong>Excel (.xlsx)</strong> (banyak sheet) atau <strong>JSON</strong>.
               </p>
-              <button 
-                type="button" 
-                className="btn-primary" 
-                onClick={() => {
-                  const fullBackup = {
-                    settings,
-                    usersList,
-                    fertilizers: allAppData.fertilizers || [],
-                    suppliers: allAppData.suppliers || [],
-                    drivers: allAppData.drivers || [],
-                    kiosks: allAppData.kiosks || [],
-                    penebusanList: allAppData.penebusanList || [],
-                    doList: allAppData.doList || [],
-                    penyaluranList: allAppData.penyaluranList || [],
-                    payments: allAppData.payments || [],
-                    deposits: allAppData.deposits || [],
-                    kasAngkutanList: allAppData.kasAngkutanList || [],
-                    kasUmumList: allAppData.kasUmumList || [],
-                    exportedAt: new Date().toISOString()
-                  };
-                  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(fullBackup, null, 2));
-                  const downloadAnchor = document.createElement('a');
-                  downloadAnchor.setAttribute("href", dataStr);
-                  downloadAnchor.setAttribute("download", `Backup_TaniMakmurBaru_${new Date().toISOString().slice(0, 10)}.json`);
-                  document.body.appendChild(downloadAnchor);
-                  downloadAnchor.click();
-                  downloadAnchor.remove();
-                }}
-              >
-                Unduh Backup Database (.JSON)
-              </button>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ backgroundColor: '#15803d', borderColor: '#15803d' }}
+                  onClick={async () => {
+                    try {
+                      const XLSX = await import('xlsx');
+                      const wb = XLSX.utils.book_new();
+                      const sheets = [
+                        { name: 'Penebusan', rows: allAppData.penebusanList || [] },
+                        { name: 'Pengeluaran DO', rows: allAppData.doList || [] },
+                        { name: 'Penyaluran Kios', rows: allAppData.penyaluranList || [] },
+                        { name: 'Pembayaran Kios', rows: allAppData.payments || [] },
+                        { name: 'Deposit Kios', rows: allAppData.deposits || [] },
+                        { name: 'Kas Angkutan', rows: allAppData.kasAngkutanList || [] },
+                        { name: 'Kas Umum', rows: allAppData.kasUmumList || [] },
+                        { name: 'Kios', rows: allAppData.kiosks || [] },
+                        { name: 'Pupuk (Fertilizers)', rows: allAppData.fertilizers || [] },
+                        { name: 'Suppliers', rows: allAppData.suppliers || [] },
+                        { name: 'Drivers', rows: allAppData.drivers || [] },
+                        {
+                          name: 'Settings',
+                          rows: Object.entries(settings || {}).map(([key, value]) => ({
+                            key,
+                            value: typeof value === 'object' ? JSON.stringify(value) : value,
+                          })),
+                        },
+                      ];
+
+                      for (const s of sheets) {
+                        const ws = XLSX.utils.json_to_sheet(Array.isArray(s.rows) ? s.rows : []);
+                        XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
+                      }
+
+                      XLSX.writeFile(wb, `Backup_Semua_Data_TaniMakmur_${new Date().toISOString().slice(0, 10)}.xlsx`);
+                    } catch (err) {
+                      setImportStatus(`❌ Gagal mengekspor Excel: ${err.message}`);
+                    }
+                  }}
+                >
+                  📊 Unduh Semua Data (.XLSX Excel)
+                </button>
+                <button 
+                  type="button" 
+                  className="btn-secondary" 
+                  onClick={() => {
+                    const fullBackup = {
+                      settings,
+                      usersList,
+                      fertilizers: allAppData.fertilizers || [],
+                      suppliers: allAppData.suppliers || [],
+                      drivers: allAppData.drivers || [],
+                      kiosks: allAppData.kiosks || [],
+                      penebusanList: allAppData.penebusanList || [],
+                      doList: allAppData.doList || [],
+                      penyaluranList: allAppData.penyaluranList || [],
+                      payments: allAppData.payments || [],
+                      deposits: allAppData.deposits || [],
+                      kasAngkutanList: allAppData.kasAngkutanList || [],
+                      kasUmumList: allAppData.kasUmumList || [],
+                      exportedAt: new Date().toISOString()
+                    };
+                    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(fullBackup, null, 2));
+                    const downloadAnchor = document.createElement('a');
+                    downloadAnchor.setAttribute("href", dataStr);
+                    downloadAnchor.setAttribute("download", `Backup_TaniMakmurBaru_${new Date().toISOString().slice(0, 10)}.json`);
+                    document.body.appendChild(downloadAnchor);
+                    downloadAnchor.click();
+                    downloadAnchor.remove();
+                  }}
+                >
+                  Unduh Backup (.JSON)
+                </button>
+              </div>
             </div>
 
             {/* IMPORT / MUTASI DATA (JSON & EXCEL) */}
@@ -490,6 +534,7 @@ export default function SettingsView({
                           'Pengeluaran DO': 'doList',
                           'Penyaluran Kios': 'penyaluranList',
                           'Pembayaran Kios': 'payments',
+                          'Deposit Kios': 'deposits',
                           'Kas Angkutan': 'kasAngkutanList',
                           'Kas Umum': 'kasUmumList',
                           'Kios': 'kiosks',
