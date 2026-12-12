@@ -141,6 +141,8 @@ export default function App() {
   });
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   const isSyncingRef = useRef(false);
+  const syncEpochRef = useRef(0);
+  const lastMutationAtRef = useRef(0);
 
   // Sync browser tab title with companyName & appSubtitle from settings
   useEffect(() => {
@@ -202,6 +204,9 @@ export default function App() {
 
   const pullDataFromTurso = async (isSilent = false) => {
     if (isSyncingRef.current) return;
+    if (isSilent && Date.now() - lastMutationAtRef.current < 4000) return;
+
+    const startEpoch = syncEpochRef.current;
     isSyncingRef.current = true;
     if (!isSilent) {
       setTursoSyncState(prev => ({ ...prev, status: 'syncing' }));
@@ -209,6 +214,8 @@ export default function App() {
 
     try {
       const res = await fetchDataFromTurso();
+      // Discard stale pull if a local add/edit/delete occurred while fetching
+      if (syncEpochRef.current !== startEpoch) return;
       if (res && res.success && res.data) {
         const d = res.data;
 
@@ -437,15 +444,18 @@ export default function App() {
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
       if (isDataLoaded) {
+        syncEpochRef.current += 1;
+        lastMutationAtRef.current = Date.now();
         setTursoSyncState(prev => ({ ...prev, status: 'syncing' }));
 
-        const showModal = syncOptions?.showModal === true;
+        const hasDeletions = Array.isArray(syncOptions?.deletions) && syncOptions.deletions.length > 0;
+        const showModal = syncOptions?.showModal !== undefined ? syncOptions.showModal === true : hasDeletions;
         if (showModal) {
           setSyncModalState({
             isOpen: true,
             stage: 'syncing',
-            title: syncOptions?.title || 'Sinkronisasi Data ke Turso',
-            message: syncOptions?.message || 'Menyimpan perubahan dan menyinkronkan data ke Cloud Database Turso...',
+            title: syncOptions?.title || (hasDeletions ? 'Menghapus & Sinkronisasi ke Turso' : 'Sinkronisasi Data ke Turso'),
+            message: syncOptions?.message || (hasDeletions ? 'Menghapus data dan menyinkronkan ke Cloud Database Turso...' : 'Menyimpan perubahan dan menyinkronkan data ke Cloud Database Turso...'),
             details: null
           });
         }
@@ -483,6 +493,7 @@ export default function App() {
 
         runSync()
           .then(() => {
+            lastMutationAtRef.current = Date.now();
             setTursoSyncState({
               status: 'connected',
               lastSyncedAt: new Date(),
@@ -492,8 +503,8 @@ export default function App() {
               setSyncModalState({
                 isOpen: true,
                 stage: 'completed',
-                title: syncOptions?.title ? `${syncOptions.title} Berhasil` : 'Sinkronisasi Berhasil',
-                message: syncOptions?.successMessage || 'Perubahan data berhasil disimpan dan disinkronkan ke Turso Cloud.',
+                title: syncOptions?.title ? `${syncOptions.title} Berhasil` : (hasDeletions ? 'Hapus & Sinkronisasi Berhasil' : 'Sinkronisasi Berhasil'),
+                message: syncOptions?.successMessage || (hasDeletions ? 'Data berhasil dihapus dan disinkronkan ke Turso Cloud.' : 'Perubahan data berhasil disimpan dan disinkronkan ke Turso Cloud.'),
                 details: syncOptions?.details || {
                   info: `Waktu Sinkron: ${new Date().toLocaleTimeString('id-ID')}`
                 }
@@ -1754,19 +1765,8 @@ export default function App() {
       onConfirm: () => {
         const updated = kasAngkutanList.filter(i => i.id !== id);
         setKasAngkutanList(updated);
-        // Delete requires full sync to clean up Turso records, do it in background
         logActionAndSave('HAPUS_KAS_ANGKUTAN', `Hapus Kas Angkutan ID: ${id}`, { newKasAngkut: updated }, {
-          showModal: false,
           deletions: [{ tableName: 'kas_angkutan', ids: [id] }]
-        });
-        
-        // Give immediate UI feedback
-        setSyncModalState({
-          isOpen: true,
-          stage: 'completed',
-          title: 'Hapus Berhasil',
-          message: 'Data telah dihapus. Sinkronisasi Turso berjalan di latar belakang.',
-          details: null
         });
         setConfirmConfig(null);
       }
@@ -1841,8 +1841,11 @@ export default function App() {
         });
 
         isSyncingRef.current = true;
+        syncEpochRef.current += 1;
+        lastMutationAtRef.current = Date.now();
         try {
           await deleteFromTurso([{ tableName: 'kas_umum', ids: [id] }]);
+          lastMutationAtRef.current = Date.now();
           const logEntry = {
             id: `LOG-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
             timestamp: new Date().toISOString(),
