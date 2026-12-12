@@ -95,11 +95,6 @@ export const DEFAULT_DRIVERS = [
   { id: 'DRV-03', name: 'Pak Joko', vehiclePlate: 'AD 9012 SRG', phone: '0813-5555-6666', branch: 'Sragen' },
 ];
 
-import firestoreBackup from './firestoreBackup.json';
-import { normalizeAllData } from '../utils/dataNormalizer';
-
-const normalizedBackup = normalizeAllData(firestoreBackup || {});
-
 export const DEFAULT_PENEBUSAN = [];
 export const DEFAULT_DO_EXPENSES = [];
 export const DEFAULT_PENYALURAN_KIOS = [];

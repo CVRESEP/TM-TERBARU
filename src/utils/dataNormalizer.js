@@ -64,7 +64,7 @@ function cleanStr(val, fallback = '') {
 function getField(obj, aliases, fallback = undefined) {
   if (!obj || typeof obj !== 'object') return fallback;
   // Build normalized key map once
-  const normalize = (k) => String(k).toLowerCase().replace(/[\s_\-\.]/g, '');
+  const normalize = (k) => String(k).toLowerCase().replace(/[\s_\-.]/g, '');
   const objKeys = Object.keys(obj);
   for (const alias of aliases) {
     const aliasNorm = normalize(alias);

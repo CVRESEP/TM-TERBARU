@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React from 'react';
 
 const ROLE_LABELS = {
   developer: { label: 'Developer', color: '#0369a1', bg: '#e0f2fe' },

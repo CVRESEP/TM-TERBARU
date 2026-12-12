@@ -1,31 +1,40 @@
 import React, { useState } from 'react';
 import { DEFAULT_USERS } from '../data/initialData';
-
-const ROLE_LABELS = {
-  developer: { label: 'Developer', color: '#0369a1', bg: '#e0f2fe' },
-  owner:   { label: 'Owner',   color: '#7c3aed', bg: '#ede9fe' },
-  manajer: { label: 'Manajer', color: '#1d4ed8', bg: '#dbeafe' },
-  admin:   { label: 'Admin',   color: '#15803d', bg: '#dcfce7' },
-};
+import { loginViaApi } from '../services/tursoService';
 
 export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setIsLoading(true);
 
-    const user = usersList.find(
-      (u) => u.username.toLowerCase() === username.trim().toLowerCase() && u.password === password
-    );
+    try {
+      const apiRes = await loginViaApi(username.trim(), password);
+      if (!apiRes?.unavailable && apiRes?.user) {
+        onLogin(apiRes.user);
+        return;
+      }
 
-    if (user) {
-      onLogin(user);
-    } else {
-      setError('Username atau password salah. Silakan coba lagi.');
+      // Fallback lokal saat berjalan di Vite dev tanpa Cloudflare Worker (/api/login)
+      const user = usersList.find(
+        (u) => u.username.toLowerCase() === username.trim().toLowerCase() && u.password === password
+      );
+      if (user) {
+        const { password: _pwd, ...safeUser } = user;
+        onLogin(safeUser);
+      } else {
+        setError('Username atau password salah. Silakan coba lagi.');
+      }
+    } catch (err) {
+      setError(err.message || 'Username atau password salah. Silakan coba lagi.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -132,9 +141,10 @@ export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
             <button
               type="submit"
               className="btn-primary"
-              style={{ width: '100%', padding: '9px', fontSize: '14px', marginTop: '8px' }}
+              disabled={isLoading}
+              style={{ width: '100%', padding: '9px', fontSize: '14px', marginTop: '8px', opacity: isLoading ? 0.7 : 1 }}
             >
-              Masuk
+              {isLoading ? 'Memverifikasi...' : 'Masuk'}
             </button>
           </form>
 

@@ -18,7 +18,7 @@ import PrintPreviewModal from './components/PrintPreviewModal';
 import ModalNotification from './components/ModalNotification';
 import ImportProgressModal from './components/ImportProgressModal';
 import SyncProgressModal from './components/SyncProgressModal';
-import { syncDataToTurso, fetchDataFromTurso, syncPartialDataToTurso } from './services/tursoService';
+import { syncDataToTurso, fetchDataFromTurso, syncPartialDataToTurso, logoutViaApi, checkSessionViaApi } from './services/tursoService';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -53,13 +53,7 @@ import {
   DEFAULT_FERTILIZERS,
   DEFAULT_SUPPLIERS,
   DEFAULT_DRIVERS,
-  DEFAULT_KIOSKS,
-  DEFAULT_PENEBUSAN,
-  DEFAULT_DO_EXPENSES,
-  DEFAULT_PENYALURAN_KIOS,
-  DEFAULT_PAYMENTS,
-  DEFAULT_KAS_ANGKUTAN,
-  DEFAULT_KAS_UMUM
+  DEFAULT_KIOSKS
 } from './data/initialData';
 import { 
   normalizeAllData, 
@@ -148,7 +142,7 @@ export default function App() {
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   const isSyncingRef = useRef(false);
 
-  // Restore session on first load
+  // Restore session on first load (verify server session if Cloudflare Worker is active)
   useEffect(() => {
     const savedSession = sessionStorage.getItem(SESSION_KEY);
     if (savedSession) {
@@ -156,6 +150,17 @@ export default function App() {
         setCurrentUser(JSON.parse(savedSession));
       } catch {}
     }
+
+    checkSessionViaApi().then((res) => {
+      if (res.unavailable) return;
+      if (res.authenticated && res.user) {
+        setCurrentUser(res.user);
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(res.user));
+      } else {
+        setCurrentUser(null);
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+    });
   }, []);
 
   const loadLocalData = () => {
@@ -286,6 +291,11 @@ export default function App() {
         setIsDataLoaded(true);
       }
     } catch (err) {
+      if (err?.status === 401) {
+        setCurrentUser(null);
+        sessionStorage.removeItem(SESSION_KEY);
+        return;
+      }
       console.warn('⚠️ [Realtime Turso] Gagal sinkronisasi:', err.message);
       setTursoSyncState(prev => ({
         status: 'error',
@@ -641,7 +651,7 @@ export default function App() {
   };
 
   const handleExecuteImport = async (mode) => {
-    const { moduleName, data, fileName } = importModalState;
+    const { moduleName, data } = importModalState;
     if (!data || !Array.isArray(data) || data.length === 0) return;
 
     setImportModalState(prev => ({
@@ -750,6 +760,7 @@ export default function App() {
       message: 'Apakah Anda yakin ingin keluar dari akun Anda?',
       confirmText: 'Ya, Keluar Akun',
       onConfirm: () => {
+        logoutViaApi();
         setCurrentUser(null);
         sessionStorage.removeItem(SESSION_KEY);
         setActiveTab('dashboard');
@@ -1640,7 +1651,7 @@ export default function App() {
         message: 'Data kas angkutan berhasil disimpan dengan cepat.',
         details: null
       });
-    } catch (err) {
+    } catch {
       // Fallback to full sync if partial fails
       logActionAndSave(isEdit ? 'EDIT_KAS_ANGKUTAN' : 'TAMBAH_KAS_ANGKUTAN', `Kas Angkutan (Fallback)`, { newKasAngkut: updated });
     }
@@ -1713,7 +1724,7 @@ export default function App() {
         message: 'Data kas umum berhasil disimpan dengan cepat.',
         details: null
       });
-    } catch (err) {
+    } catch {
       logActionAndSave(isEdit ? 'EDIT_KAS_UMUM' : 'TAMBAH_KAS_UMUM', `Kas Umum (Fallback)`, { newKasUmum: updated });
     }
   };

@@ -15,7 +15,6 @@ export default function DashboardView({
   const totalPenebusanVal = currentPenebusan.reduce((s, i) => s + Number(i.totalAmount || 0), 0);
   const totalDOTon = currentDO.reduce((s, i) => s + Number(i.qtyTon || 0), 0);
   const totalSalurTon = currentPenyaluran.reduce((s, i) => s + Number(i.qtyTon || 0), 0);
-  const totalSalurVal = currentPenyaluran.reduce((s, i) => s + Number(i.totalAmount || 0), 0);
   const sisaQuotaTon = Math.max(0, totalPenebusanTon - totalDOTon);
   const stokGudangKitaTon = Math.max(0, totalDOTon - totalSalurTon);
 

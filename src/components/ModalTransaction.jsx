@@ -3,13 +3,17 @@ import ModalNotification from './ModalNotification';
 import SearchableSelect from './SearchableSelect';
 import { formatCurrencyInput, parseCurrencyInput } from '../utils/currency';
 
-export default function ModalTransaction({ 
-  isOpen, onClose, formType,
+export default function ModalTransaction(props) {
+  if (!props.isOpen) return null;
+  return <ModalTransactionContent {...props} />;
+}
+
+function ModalTransactionContent({
+  onClose, formType,
   defaultBranch, suppliers, kiosks, fertilizers, drivers = [],
   penebusanList, doList, penyaluranList, onSave,
   editData = null, initialPenebusanId = '', initialDoRefId = ''
 }) {
-  if (!isOpen) return null;
 
   const [alertConfig, setAlertConfig] = useState(null);
 

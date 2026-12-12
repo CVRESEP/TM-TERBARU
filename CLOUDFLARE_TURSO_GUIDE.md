@@ -68,21 +68,21 @@ Dokumen ini berisi panduan langkah demi langkah untuk:
    - **Build output directory:** `dist`
 
 4. **Konfigurasi Environment Variables (PENTING!):**
-   - Di bagian **Environment variables (advanced)**, tambahkan:
+   - Di bagian **Environment variables (advanced)** (untuk Production & Preview), tambahkan:
      - `TURSO_DATABASE_URL` = `libsql://tani-makmur-db-username.turso.io`
      - `TURSO_AUTH_TOKEN` = `eyJhbGciOiJF...` (Token dari Turso)
+     - `SESSION_SECRET` = string acak panjang (opsional tapi disarankan, untuk menandatangani cookie sesi login `/api/login`)
 
 5. **Klik "Save and Deploy"**:
-   - Cloudflare akan otomatis mem-build project dan menyediakannya di URL gratis `https://tani-makmur-baru.pages.dev`.
+   - Cloudflare akan otomatis mem-build project dan menjalankan endpoint backend di folder `functions/api/` (`/api/login`, `/api/logout`, `/api/session`, `/api/data`, `/api/sync`, `/api/sync-partial`) sehingga token Turso tetap aman di sisi server.
 
 ---
 
-## 📍 LANGKAH 4: Konfigurasi Kredensial di Web Application
+## 📍 LANGKAH 4: Verifikasi Setelah Deploy
 
-1. Buka aplikasi web yang sudah ter-deploy di Cloudflare Pages (atau saat jalankan di lokal).
-2. Masuk ke menu **Pengaturan** $\rightarrow$ Tab **8. Turso DB & Cloudflare Cloud**.
-3. Masukkan **TURSO DATABASE URL** dan **TURSO AUTH TOKEN**.
-4. Klik **🚀 Push / Upload Data Ke Turso Cloud** untuk menyinkronkan seluruh data aplikasi Anda ke cloud!
+1. Buka aplikasi web yang sudah ter-deploy di Cloudflare Pages.
+2. Login menggunakan akun yang terdaftar di tabel `users` Turso (atau akun default bila tabel `users` masih kosong).
+3. Menu **Pengaturan** $\rightarrow$ Tab **9. Turso DB & Cloud** tidak lagi perlu diisi token secara manual karena koneksi sudah ditangani aman oleh Cloudflare Pages Functions.
 
 ---
 

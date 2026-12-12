@@ -9,7 +9,7 @@ export function usePagination(data = [], defaultItemsPerPage = 10) {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(defaultItemsPerPage);
 
-  const safeData = Array.isArray(data) ? data : [];
+  const safeData = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const numericLimit = itemsPerPage === 'all' ? safeData.length : Number(itemsPerPage);
   const totalPages = Math.max(1, Math.ceil(safeData.length / (numericLimit || 1)));
 
