@@ -9,6 +9,9 @@ import { useSortableTable, SortIcon } from '../utils/useSortableTable';
 import { usePagination } from '../utils/usePagination';
 import { getPenyaluranPaymentStats as getPenyaluranPaymentStatsCentral } from '../utils/paymentStats';
 import ImportModuleButton from './ImportModuleButton';
+import ResizableTh from './ResizableTh';
+import { useResizableColumns } from '../utils/useResizableColumns';
+import DateInputDdmmyyyy, { getTodayDdmmyyyy, isoToDdmmyyyy, parseDdmmyyyyToIso } from './DateInputDdmmyyyy';
 
 export default function PembayaranKiosView({
   selectedBranch = 'ALL',
@@ -29,6 +32,9 @@ export default function PembayaranKiosView({
   onSyncPaymentStatus
 }) {
   const [activeTabSection, setActiveTabSection] = useState('tagihan_do'); // 'tagihan_do' | 'rekap_kios' | 'riwayat'
+  const rekapCols = useResizableColumns('tmb_col_widths_rekap_kios');
+  const tagihanCols = useResizableColumns('tmb_col_widths_tagihan_do');
+  const riwayatCols = useResizableColumns('tmb_col_widths_riwayat_kios');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedKiosId, setSelectedKiosId] = useState('ALL');
 
@@ -94,7 +100,7 @@ export default function PembayaranKiosView({
   const [payKiosId, setPayKiosId] = useState('');
   const [payPenyaluranId, setPayPenyaluranId] = useState('');
   const [payAmount, setPayAmount] = useState('');
-  const [payDate, setPayDate] = useState(new Date().toISOString().split('T')[0]);
+  const [payDate, setPayDate] = useState(() => getTodayDdmmyyyy());
   const [payMethod, setPayMethod] = useState('Tunai');
   const [payNotes, setPayNotes] = useState('');
   const [useDepositForPayment, setUseDepositForPayment] = useState(false);
@@ -183,7 +189,8 @@ export default function PembayaranKiosView({
     );
   };
 
-  // 2. Filter Penyaluran List
+  // 2. Filter Penyaluran List (mengikuti filter cabang, kios, search, dan tanggal pada tab aktif)
+  const activeDateFilter = activeTabSection === 'rekap_kios' ? filterStateRekap : filterStateTagihan;
   const filteredPenyaluran = useMemo(() => {
     const selectedKiosObj = selectedKiosId !== 'ALL' ? (kiosks || []).find(k => k && k.id === selectedKiosId) : null;
     return (penyaluranList || []).map(item => {
@@ -198,10 +205,10 @@ export default function PembayaranKiosView({
                           (item.penyaluranNo || item.nomorPenyaluran || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                           (item.kiosName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                           (item.fertilizerName || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchDate = matchesDateFilter(item.date, filterStateTagihan);
+      const matchDate = matchesDateFilter(item.date, activeDateFilter);
       return matchBranch && matchKios && matchSearch && matchDate;
     });
-  }, [penyaluranList, selectedBranch, selectedKiosId, searchTerm, filterStateTagihan, payments, kiosks]);
+  }, [penyaluranList, selectedBranch, selectedKiosId, searchTerm, activeDateFilter, payments, kiosks]);
 
   // 4. Fast Lookup Map for Deposits per Kios
   const kiosDepositMap = useMemo(() => {
@@ -233,28 +240,32 @@ export default function PembayaranKiosView({
       totalPiutangTempoSemua += Number(p.kurangBayar || 0);
     });
 
-    // Total Deposits
+    // Total Deposits (mengikuti filter cabang & kios)
     const filteredDeposits = (deposits || []).filter(d => {
       if (!d) return false;
+      const matchBranch = selectedBranch === 'ALL' || !d.branch || d.branch === selectedBranch;
       const matchKios = selectedKiosId === 'ALL' || d.kiosId === selectedKiosId || d.kiosName === selectedKiosId;
-      return matchKios;
+      return matchBranch && matchKios;
     });
     const totalDepositSemua = filteredDeposits.reduce((s, d) => s + Number(d?.amount || 0), 0);
 
-    // Group Kekurangan per Kios in a single O(N) pass
+    // Group Kekurangan per Kios berdasarkan data yang sudah difilter (filteredPenyaluran)
     const kiosKekuranganMap = new Map();
-    (penyaluranList || []).forEach(p => {
+    filteredPenyaluran.forEach(p => {
       if (!p) return;
-      const sisa = p.kurangBayar !== undefined ? Number(p.kurangBayar) : getPenyaluranPaymentStats(p).sisa;
+      const sisa = Number(p.kurangBayar || 0);
       const kId = String(p.kiosId || '').trim();
       const kName = String(p.kiosName || '').trim().toLowerCase();
       if (kId) kiosKekuranganMap.set(kId, (kiosKekuranganMap.get(kId) || 0) + sisa);
       if (kName && kName !== kId) kiosKekuranganMap.set(kName, (kiosKekuranganMap.get(kName) || 0) + sisa);
     });
 
-    // Net Kekurangan per kios
+    // Net Kekurangan per kios (mengikuti filter aktif)
+    const targetKiosks = selectedKiosId === 'ALL'
+      ? filteredKiosks
+      : filteredKiosks.filter(k => k.id === selectedKiosId);
     let totalNetKekuranganSemua = 0;
-    filteredKiosks.forEach(kios => {
+    targetKiosks.forEach(kios => {
       const kId = String(kios.id || '').trim();
       const kName = String(kios.name || '').trim().toLowerCase();
       const kek = kiosKekuranganMap.get(kId) || (kName ? kiosKekuranganMap.get(kName) : 0) || 0;
@@ -271,12 +282,12 @@ export default function PembayaranKiosView({
       totalDepositSemua,
       totalNetKekuranganSemua
     };
-  }, [filteredPenyaluran, filteredKiosks, penyaluranList, deposits, kiosDepositMap, kiosDeductMap, selectedKiosId]);
+  }, [filteredPenyaluran, filteredKiosks, deposits, kiosDepositMap, kiosDeductMap, selectedBranch, selectedKiosId]);
 
   const { totalTagihanSemua, totalTerbayarSemua, totalPiutangTempoSemua, totalDepositSemua, totalNetKekuranganSemua } = recapStats;
 
   // Sort untuk tab tagihan DO
-  const { sorted: sortedTagihan, sortKey: sortKeyTagihan, sortDir: sortDirTagihan, thProps: thTagihan } = useSortableTable(filteredPenyaluran, 'date', 'desc');
+  const { sorted: sortedTagihan, sortKey: sortKeyTagihan, sortDir: sortDirTagihan, sortConfigs: sortConfigsTagihan, thProps: thTagihan } = useSortableTable(filteredPenyaluran, 'date', 'desc');
 
   // Log riwayat gabungan (untuk tab 3) — termasuk Pelunasan, Deposit, dan DP Penyaluran
   const riwayatLogs = useMemo(() => {
@@ -312,7 +323,7 @@ export default function PembayaranKiosView({
     });
   }, [payments, deposits, penyaluranList, filterStateRiwayat, selectedBranch, selectedKiosId, searchTerm]);
 
-  const { sorted: sortedRiwayat, sortKey: sortKeyRiwayat, sortDir: sortDirRiwayat, thProps: thRiwayat } = useSortableTable(riwayatLogs, 'date', 'desc');
+  const { sorted: sortedRiwayat, sortKey: sortKeyRiwayat, sortDir: sortDirRiwayat, sortConfigs: sortConfigsRiwayat, thProps: thRiwayat } = useSortableTable(riwayatLogs, 'date', 'desc');
 
   const { currentPage: pageKios, setCurrentPage: setPageKios, totalPages: totalKios, paginatedData: paginatedKios, itemsPerPage: limitKios, setItemsPerPage: setLimitKios } = usePagination(filteredKiosks, 10);
   const { currentPage: pageTagihan, setCurrentPage: setPageTagihan, totalPages: totalTagihan, paginatedData: paginatedTagihan, itemsPerPage: limitTagihan, setItemsPerPage: setLimitTagihan } = usePagination(sortedTagihan, 10);
@@ -335,6 +346,7 @@ export default function PembayaranKiosView({
       setPayPenyaluranId('');
       setPayAmount('');
     }
+    setPayDate(getTodayDdmmyyyy());
     setPayNotes('');
     setIsPaymentModalOpen(true);
   };
@@ -351,6 +363,12 @@ export default function PembayaranKiosView({
   // Submit Pelunasan
   const handleSubmitPayment = (e) => {
     e.preventDefault();
+    const isoPayDate = parseDdmmyyyyToIso(payDate);
+    if (!isoPayDate) {
+      alert('Format Tanggal Bayar harus DDMMYYYY yang valid (contoh: 12012026)!');
+      return;
+    }
+
     const selectedKios = (kiosks || []).find(k => k && k.id === payKiosId);
     const selectedPenyaluran = (penyaluranList || []).find(p => p && (p.id === payPenyaluranId || p.penyaluranNo === payPenyaluranId));
 
@@ -365,7 +383,7 @@ export default function PembayaranKiosView({
       if (depositDeducted > 0) {
         onAddPayment({
           id: `PAY-DEP-${Date.now()}`,
-          date: payDate,
+          date: isoPayDate,
           branch: paymentBranch,
           kiosId: payKiosId,
           kiosName: selectedKios?.name || selectedPenyaluran?.kiosName || '-',
@@ -379,7 +397,7 @@ export default function PembayaranKiosView({
         // Add negative deposit record to deduct balance
         onAddDeposit({
           id: `DEP-USE-${Date.now()}`,
-          date: payDate,
+          date: isoPayDate,
           branch: paymentBranch,
           kiosId: payKiosId,
           kiosName: selectedKios?.name || selectedPenyaluran?.kiosName || '-',
@@ -393,7 +411,7 @@ export default function PembayaranKiosView({
       if (cashRemaining > 0) {
         onAddPayment({
           id: `PAY-${Date.now()}`,
-          date: payDate,
+          date: isoPayDate,
           branch: paymentBranch,
           kiosId: payKiosId,
           kiosName: selectedKios?.name || selectedPenyaluran?.kiosName || '-',
@@ -408,7 +426,7 @@ export default function PembayaranKiosView({
       // Standard cash/transfer payment
       const paymentRecord = {
         id: `PAY-${Date.now()}`,
-        date: payDate,
+        date: isoPayDate,
         branch: paymentBranch,
         kiosId: payKiosId,
         kiosName: selectedKios?.name || selectedPenyaluran?.kiosName || '-',
@@ -488,7 +506,7 @@ export default function PembayaranKiosView({
               </>
             )}
             {onImportModuleData && (
-              <ImportModuleButton moduleName="payments" onImport={onImportModuleData} label="📥 Import Pembayaran" />
+              <ImportModuleButton moduleName="payments"onImport={onImportModuleData} label="Import Pembayaran" />
             )}
             {onSyncPaymentStatus && (
               <button 
@@ -497,7 +515,7 @@ export default function PembayaranKiosView({
                 onClick={() => onSyncPaymentStatus()}
                 title="Sinkronkan kalkulasi pembayaran seluruh penyaluran ke database Turso"
               >
-                🔄 Sinkronkan Pembayaran
+                 Sinkronkan Pembayaran
               </button>
             )}
           </div>
@@ -640,22 +658,30 @@ export default function PembayaranKiosView({
       {/* ─── TAB 1: REKAP PER KIOS ─── */}
       {activeTabSection === 'rekap_kios' && (
         <div className="table-container">
-          <DateFilterBar filterState={filterStateRekap} setFilterState={setFilterStateRekap} />
-          <table className="data-table">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <DateFilterBar filterState={filterStateRekap} setFilterState={setFilterStateRekap} />
+            {rekapCols.hasCustomWidths && (
+              <button type="button" className="btn-secondary" style={{ fontSize: '11px', padding: '4px 8px' }} onClick={rekapCols.resetWidths}>
+                ↺ Reset Lebar Kolom
+              </button>
+            )}
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+          <table className="data-table" style={{ tableLayout: rekapCols.hasCustomWidths ? 'fixed' : undefined }}>
             <thead>
               <tr>
-                <th>Cabang</th>
-                <th>Kode Kios</th>
-                <th>Nama Kios Pengecer</th>
-                <th>Pemilik</th>
-                <th>Total Tagihan</th>
-                <th>Terbayar</th>
-                <th>Kekurangan Pembayaran</th>
-                <th>Saldo Deposit</th>
-                <th style={{ backgroundColor: '#eff6ff', color: '#1e40af' }}>Opsi Deposit Kios</th>
-                <th>Net Kekurangan</th>
-                <th>Status Keuangan</th>
-                <th>Aksi Cepat Per Kios</th>
+                <ResizableTh colKey="branch" width={rekapCols.colWidths.branch} onResizeStart={rekapCols.startResize}>Cabang</ResizableTh>
+                <ResizableTh colKey="code" width={rekapCols.colWidths.code} onResizeStart={rekapCols.startResize}>Kode Kios</ResizableTh>
+                <ResizableTh colKey="name" width={rekapCols.colWidths.name} onResizeStart={rekapCols.startResize}>Nama Kios Pengecer</ResizableTh>
+                <ResizableTh colKey="owner" width={rekapCols.colWidths.owner} onResizeStart={rekapCols.startResize}>Pemilik</ResizableTh>
+                <ResizableTh colKey="tagihan" width={rekapCols.colWidths.tagihan} onResizeStart={rekapCols.startResize}>Total Tagihan</ResizableTh>
+                <ResizableTh colKey="terbayar" width={rekapCols.colWidths.terbayar} onResizeStart={rekapCols.startResize}>Terbayar</ResizableTh>
+                <ResizableTh colKey="kurang" width={rekapCols.colWidths.kurang} onResizeStart={rekapCols.startResize}>Kekurangan Pembayaran</ResizableTh>
+                <ResizableTh colKey="deposit" width={rekapCols.colWidths.deposit} onResizeStart={rekapCols.startResize}>Saldo Deposit</ResizableTh>
+                <ResizableTh colKey="opsi" width={rekapCols.colWidths.opsi} onResizeStart={rekapCols.startResize} style={{ backgroundColor: '#eff6ff', color: '#1e40af' }}>Opsi Deposit Kios</ResizableTh>
+                <ResizableTh colKey="net" width={rekapCols.colWidths.net} onResizeStart={rekapCols.startResize}>Net Kekurangan</ResizableTh>
+                <ResizableTh colKey="status" width={rekapCols.colWidths.status} onResizeStart={rekapCols.startResize}>Status Keuangan</ResizableTh>
+                <ResizableTh colKey="aksi" width={rekapCols.colWidths.aksi} onResizeStart={rekapCols.startResize}>Aksi Cepat Per Kios</ResizableTh>
               </tr>
             </thead>
             <tbody>
@@ -781,6 +807,7 @@ export default function PembayaranKiosView({
               </tfoot>
             )}
           </table>
+          </div>
           <TablePagination 
             currentPage={pageKios} totalPages={totalKios} 
             setCurrentPage={setPageKios} totalItems={filteredKiosks.length} 
@@ -792,22 +819,30 @@ export default function PembayaranKiosView({
       {/* ─── TAB 2: TAGIHAN PER NO DO ─── */}
       {activeTabSection === 'tagihan_do' && (
         <div className="table-container">
-          <DateFilterBar filterState={filterStateTagihan} setFilterState={setFilterStateTagihan} />
-          <table className="data-table">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <DateFilterBar filterState={filterStateTagihan} setFilterState={setFilterStateTagihan} />
+            {tagihanCols.hasCustomWidths && (
+              <button type="button" className="btn-secondary" style={{ fontSize: '11px', padding: '4px 8px' }} onClick={tagihanCols.resetWidths}>
+                ↺ Reset Lebar Kolom
+              </button>
+            )}
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+          <table className="data-table" style={{ tableLayout: tagihanCols.hasCustomWidths ? 'fixed' : undefined }}>
             <thead>
               <tr>
-                <th {...thTagihan('branch')} className="sortable-th">Cabang <SortIcon colKey="branch" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('penyaluranNo')} className="sortable-th" style={{ backgroundColor: '#eff6ff' }}>No. Penyaluran <SortIcon colKey="penyaluranNo" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('date')} className="sortable-th">Tanggal <SortIcon colKey="date" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('kiosName')} className="sortable-th">Kios Tujuan <SortIcon colKey="kiosName" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('fertilizerName')} className="sortable-th">Jenis Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('qtyTon')} className="sortable-th">Qty (Ton) <SortIcon colKey="qtyTon" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('totalAmount')} className="sortable-th">Total Tagihan <SortIcon colKey="totalAmount" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('terbayar')} className="sortable-th">Terbayar (Rp) <SortIcon colKey="terbayar" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('kurangBayar')} className="sortable-th">Kekurangan Pembayaran <SortIcon colKey="kurangBayar" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th {...thTagihan('paymentStatus')} className="sortable-th">Status Pembayaran <SortIcon colKey="paymentStatus" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} /></th>
-                <th>Aksi Per Kios / DO</th>
+                <ResizableTh colKey="branch" width={tagihanCols.colWidths.branch} onResizeStart={tagihanCols.startResize} {...thTagihan('branch')} className="sortable-th">Cabang <SortIcon colKey="branch" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="doNo" width={tagihanCols.colWidths.doNo} onResizeStart={tagihanCols.startResize} {...thTagihan('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="penyaluranNo" width={tagihanCols.colWidths.penyaluranNo} onResizeStart={tagihanCols.startResize} {...thTagihan('penyaluranNo')} className="sortable-th" style={{ backgroundColor: '#eff6ff' }}>No. Penyaluran <SortIcon colKey="penyaluranNo" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="date" width={tagihanCols.colWidths.date} onResizeStart={tagihanCols.startResize} {...thTagihan('date')} className="sortable-th">Tanggal <SortIcon colKey="date" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="kiosName" width={tagihanCols.colWidths.kiosName} onResizeStart={tagihanCols.startResize} {...thTagihan('kiosName')} className="sortable-th">Kios Tujuan <SortIcon colKey="kiosName" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="fertilizerName" width={tagihanCols.colWidths.fertilizerName} onResizeStart={tagihanCols.startResize} {...thTagihan('fertilizerName')} className="sortable-th">Jenis Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="qtyTon" width={tagihanCols.colWidths.qtyTon} onResizeStart={tagihanCols.startResize} {...thTagihan('qtyTon')} className="sortable-th">Qty (Ton) <SortIcon colKey="qtyTon" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="totalAmount" width={tagihanCols.colWidths.totalAmount} onResizeStart={tagihanCols.startResize} {...thTagihan('totalAmount')} className="sortable-th">Total Tagihan <SortIcon colKey="totalAmount" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="terbayar" width={tagihanCols.colWidths.terbayar} onResizeStart={tagihanCols.startResize} {...thTagihan('terbayar')} className="sortable-th">Terbayar (Rp) <SortIcon colKey="terbayar" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="kurangBayar" width={tagihanCols.colWidths.kurangBayar} onResizeStart={tagihanCols.startResize} {...thTagihan('kurangBayar')} className="sortable-th">Kekurangan Pembayaran <SortIcon colKey="kurangBayar" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="paymentStatus" width={tagihanCols.colWidths.paymentStatus} onResizeStart={tagihanCols.startResize} {...thTagihan('paymentStatus')} className="sortable-th">Status Pembayaran <SortIcon colKey="paymentStatus" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="aksi" width={tagihanCols.colWidths.aksi} onResizeStart={tagihanCols.startResize}>Aksi Per Kios / DO</ResizableTh>
               </tr>
             </thead>
             <tbody>
@@ -907,6 +942,7 @@ export default function PembayaranKiosView({
               </tfoot>
             )}
           </table>
+          </div>
           <TablePagination 
             currentPage={pageTagihan} totalPages={totalTagihan} 
             setCurrentPage={setPageTagihan} totalItems={filteredPenyaluran.length} 
@@ -918,7 +954,14 @@ export default function PembayaranKiosView({
       {/* ─── TAB 3: RIWAYAT PELUNASAN & DEPOSIT ─── */}
       {activeTabSection === 'riwayat' && (
         <div className="table-container">
-          <DateFilterBar filterState={filterStateRiwayat} setFilterState={setFilterStateRiwayat} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <DateFilterBar filterState={filterStateRiwayat} setFilterState={setFilterStateRiwayat} />
+            {riwayatCols.hasCustomWidths && (
+              <button type="button" className="btn-secondary" style={{ fontSize: '11px', padding: '4px 8px' }} onClick={riwayatCols.resetWidths}>
+                ↺ Reset Lebar Kolom
+              </button>
+            )}
+          </div>
 
           {/* SUMMARY TOTAL PENERIMAAN SESUAI FILTER */}
           {(() => {
@@ -957,7 +1000,7 @@ export default function PembayaranKiosView({
           {selectedLogIds.length > 0 && (
             <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', padding: '10px 14px', borderRadius: '8px', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 2px 4px rgba(220, 38, 38, 0.1)' }}>
               <span style={{ fontSize: '13px', color: '#991b1b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                📌 <strong>{selectedLogIds.length}</strong> data riwayat dipilih
+                 <strong>{selectedLogIds.length}</strong>data riwayat dipilih
               </span>
               <button 
                 className="btn-danger" 
@@ -969,12 +1012,13 @@ export default function PembayaranKiosView({
                   }
                 }}
               >
-                🗑️ Hapus {selectedLogIds.length} Data Terpilih
+                 Hapus {selectedLogIds.length} Data Terpilih
               </button>
             </div>
           )}
 
-          <table className="data-table">
+          <div style={{ overflowX: 'auto' }}>
+          <table className="data-table" style={{ tableLayout: riwayatCols.hasCustomWidths ? 'fixed' : undefined }}>
             <thead>
               <tr>
                 <th style={{ width: '40px', textAlign: 'center' }}>
@@ -994,14 +1038,14 @@ export default function PembayaranKiosView({
                     title="Pilih Semua di Halaman Ini"
                   />
                 </th>
-                <th {...thRiwayat('id')} className="sortable-th">ID Log <SortIcon colKey="id" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} /></th>
-                <th {...thRiwayat('logCategory')} className="sortable-th">Tipe <SortIcon colKey="logCategory" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} /></th>
-                <th {...thRiwayat('date')} className="sortable-th">Tanggal <SortIcon colKey="date" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} /></th>
-                <th {...thRiwayat('kiosName')} className="sortable-th">Nama Kios <SortIcon colKey="kiosName" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} /></th>
-                <th {...thRiwayat('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} /></th>
-                <th {...thRiwayat('amount')} className="sortable-th">Nominal (Rp) <SortIcon colKey="amount" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} /></th>
-                <th>Metode / Keterangan</th>
-                <th>Aksi</th>
+                <ResizableTh colKey="id" width={riwayatCols.colWidths.id} onResizeStart={riwayatCols.startResize} {...thRiwayat('id')} className="sortable-th">ID Log <SortIcon colKey="id" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
+                <ResizableTh colKey="logCategory" width={riwayatCols.colWidths.logCategory} onResizeStart={riwayatCols.startResize} {...thRiwayat('logCategory')} className="sortable-th">Tipe <SortIcon colKey="logCategory" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
+                <ResizableTh colKey="date" width={riwayatCols.colWidths.date} onResizeStart={riwayatCols.startResize} {...thRiwayat('date')} className="sortable-th">Tanggal <SortIcon colKey="date" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
+                <ResizableTh colKey="kiosName" width={riwayatCols.colWidths.kiosName} onResizeStart={riwayatCols.startResize} {...thRiwayat('kiosName')} className="sortable-th">Nama Kios <SortIcon colKey="kiosName" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
+                <ResizableTh colKey="doNo" width={riwayatCols.colWidths.doNo} onResizeStart={riwayatCols.startResize} {...thRiwayat('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
+                <ResizableTh colKey="amount" width={riwayatCols.colWidths.amount} onResizeStart={riwayatCols.startResize} {...thRiwayat('amount')} className="sortable-th">Nominal (Rp) <SortIcon colKey="amount" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
+                <ResizableTh colKey="notes" width={riwayatCols.colWidths.notes} onResizeStart={riwayatCols.startResize}>Metode / Keterangan</ResizableTh>
+                <ResizableTh colKey="aksi" width={riwayatCols.colWidths.aksi} onResizeStart={riwayatCols.startResize}>Aksi</ResizableTh>
               </tr>
             </thead>
             <tbody>
@@ -1058,7 +1102,7 @@ export default function PembayaranKiosView({
                           onClick={() => handleOpenEditLog(log)}
                           title="Edit Catatan Pembayaran Ini"
                         >
-                          ✏️ Edit
+                           Edit
                         </button>
                         <button
                           className="btn-danger"
@@ -1081,6 +1125,7 @@ export default function PembayaranKiosView({
               )}
             </tbody>
           </table>
+          </div>
           <TablePagination 
             currentPage={pageRiwayat} totalPages={totalRiwayat} 
             setCurrentPage={setPageRiwayat} totalItems={riwayatLogs.length} 
@@ -1164,14 +1209,19 @@ export default function PembayaranKiosView({
                     allowEmpty
                     emptyLabel="-- Bebas / Pelunasan Umum --"
                     emptyValue=""
-                    options={(penyaluranList || []).filter(p => p && p.kiosId === payKiosId).map(p => {
-                      const stats = getPenyaluranPaymentStats(p);
-                      return {
-                        value: p.id,
-                        label: `${p.doNo || p.id} — ${p.fertilizerName} (${p.qtyTon} Ton)`,
-                        sublabel: `Kekurangan: ${formatRp(stats.sisa)} | Total Tagihan: ${formatRp(stats.totalTagihan)}`
-                      };
-                    })}
+                    options={(() => {
+                      const selectedPayKiosObj = (kiosks || []).find(k => k && k.id === payKiosId);
+                      return (penyaluranList || [])
+                        .filter(p => p && payKiosId && (p.kiosId === payKiosId || (selectedPayKiosObj && matchKiosObject(p, selectedPayKiosObj))))
+                        .map(p => ({ p, stats: getPenyaluranPaymentStats(p) }))
+                        .filter(({ p, stats }) => stats.sisa > 0 || p.id === payPenyaluranId)
+                        .sort((a, b) => String(b.p.date || '').localeCompare(String(a.p.date || '')))
+                        .map(({ p, stats }) => ({
+                          value: p.id,
+                          label: `${p.doNo || p.penyaluranNo || p.id} — ${p.fertilizerName} (${p.qtyTon} Ton)`,
+                          sublabel: `Kekurangan: ${formatRp(stats.sisa)} | Total Tagihan: ${formatRp(stats.totalTagihan)}`
+                        }));
+                    })()}
                   />
                 </div>
 
@@ -1198,8 +1248,37 @@ export default function PembayaranKiosView({
 
                 <div className="form-row">
                   <div className="form-group">
-                    <label className="form-label">Tanggal Bayar:</label>
-                    <input type="date" className="form-input" value={payDate} onChange={(e) => setPayDate(e.target.value)} required />
+                    <label className="form-label">Tanggal Bayar (DD/MM/YYYY):</label>
+                    <DateInputDdmmyyyy
+                      value={payDate}
+                      onChange={setPayDate}
+                      required
+                      rightAction={(() => {
+                        const selPen = (penyaluranList || []).find(
+                          (p) => p && (p.id === payPenyaluranId || p.penyaluranNo === payPenyaluranId)
+                        );
+                        const salurDmy = isoToDdmmyyyy(selPen?.date);
+                        if (!salurDmy) return null;
+                        return (
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setPayDate(salurDmy)}
+                            style={{
+                              fontSize: '11px',
+                              padding: '3px 8px',
+                              backgroundColor: '#eff6ff',
+                              color: '#1d4ed8',
+                              borderColor: '#bfdbfe',
+                              fontWeight: 700,
+                            }}
+                            title={`Sesuaikan tanggal bayar ke tanggal penyaluran (${salurDmy})`}
+                          >
+                             Ikuti Tgl Penyaluran ({salurDmy})
+                          </button>
+                        );
+                      })()}
+                    />
                   </div>
                   <div className="form-group">
                     <label className="form-label">Metode Pembayaran:</label>

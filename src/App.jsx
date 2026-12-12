@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import TopNavbar from './components/TopNavbar';
+import { resolveBranchCompanyName } from './utils/companySettings';
 import LoginPage from './components/LoginPage';
 import DashboardView from './components/DashboardView';
 import PenebusanView from './components/PenebusanView';
@@ -18,6 +19,7 @@ import PrintPreviewModal from './components/PrintPreviewModal';
 import ModalNotification from './components/ModalNotification';
 import ImportProgressModal from './components/ImportProgressModal';
 import SyncProgressModal from './components/SyncProgressModal';
+import ModalUserProfile from './components/ModalUserProfile';
 import { syncDataToTurso, fetchDataFromTurso, syncPartialDataToTurso, deleteFromTurso, logoutViaApi, checkSessionViaApi } from './services/tursoService';
 
 class ErrorBoundary extends React.Component {
@@ -35,7 +37,7 @@ class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <div style={{ padding: '30px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', color: '#991b1b', margin: '20px' }}>
-          <h3 style={{ margin: '0 0 10px 0', fontSize: '16px', fontWeight: 800 }}>⚠️ Terjadi Kesalahan Tampilan pada Modul Ini</h3>
+          <h3 style={{ margin: '0 0 10px 0', fontSize: '16px', fontWeight: 800 }}>Terjadi Kesalahan Tampilan pada Modul Ini</h3>
           <p style={{ fontFamily: 'monospace', fontSize: '13px', backgroundColor: '#ffffff', padding: '12px', borderRadius: '4px', border: '1px solid #fee2e2', color: '#dc2626' }}>
             {this.state.error && this.state.error.toString()}
           </p>
@@ -76,8 +78,15 @@ const SESSION_KEY = 'tani_makmur_baru_session';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
+  const [justLoggedIn, setJustLoggedIn] = useState(false);
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem('tani_makmur_last_tab') || 'dashboard');
   const [selectedBranch, setSelectedBranch] = useState('ALL');
+
+  useEffect(() => {
+    if (!justLoggedIn) return;
+    const timer = setTimeout(() => setJustLoggedIn(false), 1400);
+    return () => clearTimeout(timer);
+  }, [justLoggedIn]);
 
   // Persist last opened tab on browser reload
   useEffect(() => {
@@ -146,10 +155,10 @@ export default function App() {
 
   // Sync browser tab title with companyName & appSubtitle from settings
   useEffect(() => {
-    const company = settings?.companyName || DEFAULT_SETTINGS.companyName;
+    const company = resolveBranchCompanyName(settings, selectedBranch, DEFAULT_SETTINGS.companyName);
     const subtitle = settings?.appSubtitle || DEFAULT_SETTINGS.appSubtitle;
     document.title = subtitle ? `${company} - ${subtitle}` : company;
-  }, [settings?.companyName, settings?.appSubtitle]);
+  }, [settings, selectedBranch]);
 
   // Restore session on first load (verify server session if Cloudflare Worker is active)
   useEffect(() => {
@@ -163,8 +172,13 @@ export default function App() {
     checkSessionViaApi().then((res) => {
       if (res.unavailable) return;
       if (res.authenticated && res.user) {
-        setCurrentUser(res.user);
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(res.user));
+        setCurrentUser((prev) => {
+          const profileKey = res.user.id || res.user.username;
+          const savedName = settings?.userProfiles?.[profileKey]?.name || (prev?.username === res.user.username ? prev?.name : '');
+          const mergedUser = savedName ? { ...res.user, name: savedName } : res.user;
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(mergedUser));
+          return mergedUser;
+        });
       } else {
         setCurrentUser(null);
         sessionStorage.removeItem(SESSION_KEY);
@@ -254,7 +268,9 @@ export default function App() {
         const newUsers = (d.usersList && d.usersList.length > 0) ? d.usersList : usersList;
         const newFert = (d.fertilizers && d.fertilizers.length > 0) ? d.fertilizers : fertilizers;
         const newSup = (d.suppliers && d.suppliers.length > 0) ? d.suppliers : suppliers;
-        const newDrv = (d.drivers && d.drivers.length > 0) ? d.drivers : drivers;
+        const newDrv = (d.drivers && d.drivers.length > 0)
+          ? d.drivers.map(x => ({ ...x, vehiclePlate: x.vehiclePlate || x.truckNumber || '', truckNumber: x.truckNumber || x.vehiclePlate || '' }))
+          : drivers;
         const newKios = (d.kiosks && d.kiosks.length > 0) ? d.kiosks : kiosks;
 
         setPenebusanList(newPen);
@@ -310,7 +326,7 @@ export default function App() {
         sessionStorage.removeItem(SESSION_KEY);
         return;
       }
-      console.warn('⚠️ [Realtime Turso] Gagal sinkronisasi:', err.message);
+      console.warn(' [Realtime Turso] Gagal sinkronisasi:', err.message);
       setTursoSyncState(prev => ({
         status: 'error',
         lastSyncedAt: prev.lastSyncedAt,
@@ -443,7 +459,27 @@ export default function App() {
     };
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-      if (isDataLoaded) {
+    } catch (e) {
+      // Jangan sampai QuotaExceededError (localStorage > 5MB) menghentikan sinkronisasi ke Turso!
+      console.warn('Local cache penuh, tetap melanjutkan sinkronisasi ke Turso:', e?.message || e);
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
+          settings: newSet,
+          usersList: newUsers,
+          fertilizers: newFert,
+          suppliers: newSup,
+          kiosks: newKios,
+          drivers: newDrv,
+          activeTab: newTab,
+          selectedBranch: newBranch,
+          lastSavedAt: payload.lastSavedAt
+        }));
+      } catch {
+        // Ignore if still full
+      }
+    }
+
+    if (isDataLoaded) {
         syncEpochRef.current += 1;
         lastMutationAtRef.current = Date.now();
         setTursoSyncState(prev => ({ ...prev, status: 'syncing' }));
@@ -531,9 +567,6 @@ export default function App() {
           .finally(() => {
             isSyncingRef.current = false;
           });
-      }
-    } catch (e) {
-      console.error('Gagal menyimpan ke database lokal:', e);
     }
   };
 
@@ -785,6 +818,7 @@ export default function App() {
   };
 
   const handleLogin = (user) => {
+    setJustLoggedIn(true);
     setCurrentUser(user);
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
   };
@@ -797,6 +831,7 @@ export default function App() {
       confirmText: 'Ya, Keluar Akun',
       onConfirm: () => {
         logoutViaApi();
+        setJustLoggedIn(false);
         setCurrentUser(null);
         sessionStorage.removeItem(SESSION_KEY);
         setActiveTab('dashboard');
@@ -812,7 +847,29 @@ export default function App() {
 
   const handleSaveSettings = (newSettings) => {
     setSettings(newSettings);
-    saveData(newSettings, fertilizers, suppliers, kiosks, penebusanList, doList, penyaluranList, payments, deposits, drivers);
+    saveData(
+      newSettings,
+      fertilizers,
+      suppliers,
+      kiosks,
+      penebusanList,
+      doList,
+      penyaluranList,
+      payments,
+      deposits,
+      drivers,
+      usersList,
+      activityLogs,
+      activeTab,
+      selectedBranch,
+      kasAngkutanList,
+      kasUmumList,
+      {
+        showModal: true,
+        title: 'Menyimpan Pengaturan',
+        message: 'Menyimpan pengaturan aplikasi dan menyinkronkan ke Cloud Database Turso...'
+      }
+    );
   };
 
   const handleAddFertilizer = (newProd) => {
@@ -976,6 +1033,11 @@ export default function App() {
         newSet: settings, newFert: fertilizers, newSup: s, newKios: k,
         newPen: p, newDO: d, newSalur: sl, newPay: payments, newDep: deposits,
         newDrv: drv, newKasAngkut: ka, newKasUmum: ku
+      },
+      {
+        showModal: true,
+        title: `Sinkronisasi ${type.toUpperCase()}`,
+        successMessage: `Data ${type} berhasil disimpan & disinkronkan ke Turso Cloud.`
       }
     );
   };
@@ -1005,7 +1067,7 @@ export default function App() {
       );
 
       const confirmMsg = linkedDos.length > 0 || linkedSalur.length > 0 || linkedPayments.length > 0
-        ? `⚠️ MENGHAPUS PENEBUSAN NO. DO "${targetDoNo || id}" AKAN MENGHAPUS SEMUA DATA TURUNAN BERIKUT:\n\n` +
+        ? `MENGHAPUS PENEBUSAN NO. DO "${targetDoNo || id}"AKAN MENGHAPUS SEMUA DATA TURUNAN BERIKUT:\n\n`+
           `• ${linkedDos.length} Data Pengeluaran DO Gudang\n` +
           `• ${linkedSalur.length} Data Penyaluran Kios\n` +
           `• ${linkedPayments.length} Log Pelunasan Tagihan\n\n` +
@@ -1060,7 +1122,7 @@ export default function App() {
       );
 
       const confirmMsg = linkedSalur.length > 0 || linkedPayments.length > 0
-        ? `⚠️ MENGHAPUS DO GUDANG NO "${targetDoNo || id}" AKAN MENGHAPUS DATA TURUNAN BERIKUT:\n\n` +
+        ? `MENGHAPUS DO GUDANG NO "${targetDoNo || id}"AKAN MENGHAPUS DATA TURUNAN BERIKUT:\n\n`+
           `• ${linkedSalur.length} Data Penyaluran Kios\n` +
           `• ${linkedPayments.length} Log Pelunasan Tagihan\n\n` +
           `Apakah Anda yakin ingin menghapus DO ini beserta riwayat turunannya?`
@@ -1108,7 +1170,7 @@ export default function App() {
       );
 
       const confirmMsg = linkedPayments.length > 0
-        ? `⚠️ Menghapus data penyaluran kios ini akan menghapus ${linkedPayments.length} log pelunasan terkait. Lanjutkan?`
+        ? `Menghapus data penyaluran kios ini akan menghapus ${linkedPayments.length} log pelunasan terkait. Lanjutkan?`
         : `Apakah Anda yakin ingin menghapus data penyaluran kios ini?`;
 
       setConfirmConfig({
@@ -1658,7 +1720,7 @@ export default function App() {
       variant: 'danger',
       message: `Apakah Anda yakin ingin menghapus ${ids.length} data terpilih? Data yang dihapus akan terhapus secara permanen dari Turso & Sistem.`,
       confirmText: `Ya, Hapus ${ids.length} Data Terpilih`,
-      onConfirm: () => {
+      onConfirm: async () => {
         let p = penebusanList;
         let d = doList;
         let sl = penyaluranList;
@@ -1697,13 +1759,63 @@ export default function App() {
         setDeposits(dep);
         setKasUmumList(ku);
         setKasAngkutanList(ka);
-        saveData(settings, fertilizers, suppliers, kiosks, p, d, sl, pay, dep, drivers, usersList, activityLogs, activeTab, selectedBranch, ka, ku, {
-          showModal: true,
-          title: 'Hapus Massal',
-          successMessage: `${ids.length} data terpilih berhasil dihapus dari Turso Cloud.`,
-          deletions
-        });
         setConfirmConfig(null);
+
+        saveLocalOnly({
+          penebusanList: p,
+          doList: d,
+          penyaluranList: sl,
+          payments: pay,
+          deposits: dep,
+          kasUmumList: ku,
+          kasAngkutanList: ka
+        });
+
+        setSyncModalState({
+          isOpen: true,
+          stage: 'syncing',
+          title: 'Menghapus & Sinkronisasi ke Turso',
+          message: `Menghapus ${ids.length} data terpilih dan menyinkronkan ke Turso Cloud...`,
+          details: null
+        });
+
+        isSyncingRef.current = true;
+        syncEpochRef.current += 1;
+        lastMutationAtRef.current = Date.now();
+
+        try {
+          await deleteFromTurso(deletions);
+          lastMutationAtRef.current = Date.now();
+          setTursoSyncState({
+            status: 'connected',
+            lastSyncedAt: new Date(),
+            errorMessage: null
+          });
+          setSyncModalState({
+            isOpen: true,
+            stage: 'completed',
+            title: 'Hapus Massal Berhasil',
+            message: `${ids.length} data terpilih berhasil dihapus dan disinkronkan ke Turso Cloud.`,
+            details: {
+              info: `Waktu Sinkron: ${new Date().toLocaleTimeString('id-ID')}`
+            }
+          });
+        } catch (err) {
+          setTursoSyncState(prev => ({
+            status: 'error',
+            lastSyncedAt: prev.lastSyncedAt,
+            errorMessage: err.message
+          }));
+          setSyncModalState({
+            isOpen: true,
+            stage: 'error',
+            title: 'Sinkronisasi Terkendala',
+            message: `Perubahan tersimpan di lokal, tetapi gagal menghapus di Turso: ${err.message}`,
+            details: null
+          });
+        } finally {
+          isSyncingRef.current = false;
+        }
       }
     });
   };
@@ -1726,8 +1838,18 @@ export default function App() {
       details: null
     });
 
+    isSyncingRef.current = true;
+    syncEpochRef.current += 1;
+    lastMutationAtRef.current = Date.now();
+
     try {
       await syncPartialDataToTurso('kas_angkutan', [item], 'append');
+      lastMutationAtRef.current = Date.now();
+      setTursoSyncState({
+        status: 'connected',
+        lastSyncedAt: new Date(),
+        errorMessage: null
+      });
       
       const logEntry = {
         id: `LOG-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
@@ -1753,6 +1875,8 @@ export default function App() {
     } catch {
       // Fallback to full sync if partial fails
       logActionAndSave(isEdit ? 'EDIT_KAS_ANGKUTAN' : 'TAMBAH_KAS_ANGKUTAN', `Kas Angkutan (Fallback)`, { newKasAngkut: updated });
+    } finally {
+      isSyncingRef.current = false;
     }
   };
 
@@ -1791,8 +1915,18 @@ export default function App() {
       details: null
     });
 
+    isSyncingRef.current = true;
+    syncEpochRef.current += 1;
+    lastMutationAtRef.current = Date.now();
+
     try {
       await syncPartialDataToTurso('kas_umum', [item], 'append');
+      lastMutationAtRef.current = Date.now();
+      setTursoSyncState({
+        status: 'connected',
+        lastSyncedAt: new Date(),
+        errorMessage: null
+      });
       
       const logEntry = {
         id: `LOG-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
@@ -1817,6 +1951,8 @@ export default function App() {
       });
     } catch {
       logActionAndSave(isEdit ? 'EDIT_KAS_UMUM' : 'TAMBAH_KAS_UMUM', `Kas Umum (Fallback)`, { newKasUmum: updated });
+    } finally {
+      isSyncingRef.current = false;
     }
   };
 
@@ -1897,6 +2033,82 @@ export default function App() {
     setIsPrintModalOpen(true);
   };
 
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  const handleSaveUserProfile = (profileData) => {
+    if (!currentUser) return;
+    const profileKey = currentUser.id || currentUser.username;
+    const updatedProfiles = {
+      ...(settings?.userProfiles || {}),
+      [profileKey]: {
+        name: profileData.name,
+        jabatan: profileData.jabatan,
+        phone: profileData.phone,
+        email: profileData.email,
+        address: profileData.address,
+        notes: profileData.notes,
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    const updatedSettings = {
+      ...settings,
+      userProfiles: updatedProfiles,
+    };
+
+    const updatedUsers = usersList.map((u) => {
+      const isMatch = (u.id && currentUser.id && u.id === currentUser.id) || u.username === currentUser.username;
+      if (!isMatch) return u;
+      return {
+        ...u,
+        name: profileData.name,
+        ...(profileData.newPassword ? { password: profileData.newPassword } : {}),
+      };
+    });
+
+    const updatedCurrentUser = {
+      ...currentUser,
+      name: profileData.name,
+      jabatan: profileData.jabatan,
+      phone: profileData.phone,
+      email: profileData.email,
+      address: profileData.address,
+      notes: profileData.notes,
+    };
+
+    setSettings(updatedSettings);
+    setUsersList(updatedUsers);
+    setCurrentUser(updatedCurrentUser);
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(updatedCurrentUser));
+    } catch {
+      // Ignore storage errors
+    }
+
+    saveData(
+      updatedSettings,
+      fertilizers,
+      suppliers,
+      kiosks,
+      penebusanList,
+      doList,
+      penyaluranList,
+      payments,
+      deposits,
+      drivers,
+      updatedUsers,
+      activityLogs,
+      activeTab,
+      selectedBranch,
+      kasAngkutanList,
+      kasUmumList,
+      {
+        showModal: true,
+        title: 'Menyimpan Informasi Akun',
+        message: 'Menyimpan profil akun dan menyinkronkan ke Cloud Database Turso...',
+      }
+    );
+  };
+
   // ── SHOW LOGIN if not authenticated ──
   if (!currentUser) {
     return <LoginPage usersList={usersList} onLogin={handleLogin} settings={settings} />;
@@ -1916,7 +2128,36 @@ export default function App() {
   };
 
   return (
-    <div>
+    <div className={justLoggedIn ? 'app-enter-anim' : undefined}>
+      {justLoggedIn && (
+        <div className="login-welcome-overlay" aria-hidden="true">
+          <div className="login-welcome-box">
+            <div
+              style={{
+                fontSize: '30px',
+                fontWeight: 800,
+                letterSpacing: '4px',
+                marginBottom: '8px',
+              }}
+            >
+              TANI <span style={{ color: '#86efac' }}>MAKMUR</span>
+            </div>
+            <div
+              style={{
+                fontSize: '15px',
+                fontWeight: 500,
+                color: 'rgba(241, 245, 249, 0.92)',
+                letterSpacing: '0.4px',
+              }}
+            >
+              Selamat Datang, {currentUser?.name || currentUser?.username}
+            </div>
+            <div className="login-welcome-bar-track">
+              <div className="login-welcome-bar-fill" />
+            </div>
+          </div>
+        </div>
+      )}
       <TopNavbar 
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -1929,6 +2170,7 @@ export default function App() {
         onLogout={handleLogout}
         tursoSyncState={tursoSyncState}
         onManualSync={() => handleManualSync('Sinkronisasi Turso Realtime')}
+        onOpenProfile={() => setIsProfileModalOpen(true)}
       />
 
       <main className="main-container">
@@ -1936,6 +2178,7 @@ export default function App() {
           <DashboardView 
             selectedBranch={selectedBranch} penebusanList={penebusanList}
             doList={doList} penyaluranList={penyaluranList}
+            kiosks={kiosks} payments={payments}
             fertilizers={fertilizers} onNavigate={(tab) => setActiveTab(tab)}
             onAddNew={handleOpenNewTransaction}
             onOpenPrint={handleOpenPrint} settings={settings}
@@ -2011,7 +2254,9 @@ export default function App() {
             doList={doList}
             onAddKasAngkutan={handleAddKasAngkutan}
             onDeleteKasAngkutan={handleDeleteKasAngkutan}
+            onDeleteMultiple={handleDeleteMultiple}
             settings={settings}
+            currentUser={currentUser}
             onSaveSettings={(newSet) => {
               setSettings(newSet);
               saveData(newSet);
@@ -2029,6 +2274,7 @@ export default function App() {
             onDeleteKasUmum={handleDeleteKasUmum}
             onDeleteMultiple={handleDeleteMultiple}
             settings={settings}
+            currentUser={currentUser}
             onImportModuleData={settings?.migrationMode ? handleImportModuleData : null}
             onTransferKas={handleTransferKas}
             onSyncData={handleManualSync}
@@ -2161,6 +2407,15 @@ export default function App() {
         stage={syncModalState.stage}
         message={syncModalState.message}
         details={syncModalState.details}
+      />
+
+      {/* MODAL PROFIL & INFORMASI AKUN */}
+      <ModalUserProfile
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        currentUser={currentUser}
+        userProfile={settings?.userProfiles?.[currentUser?.id || currentUser?.username]}
+        onSaveProfile={handleSaveUserProfile}
       />
     </div>
   );

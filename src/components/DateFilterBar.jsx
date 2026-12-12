@@ -88,7 +88,7 @@ export default function DateFilterBar({ filterState, setFilterState }) {
       fontSize: '13px'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: '#334155' }}>
-        <span>📅 Filter Tanggal:</span>
+        <span>Filter Tanggal:</span>
         <select
           className="filter-select"
           style={{ fontWeight: 600, color: '#1e293b', padding: '4px 8px' }}

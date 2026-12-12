@@ -6,7 +6,7 @@ import { useState, useMemo } from 'react';
 function getFieldValue(item, key) {
   if (!item) return '';
   if (item[key] !== undefined && item[key] !== null && item[key] !== '') return item[key];
-  
+
   const aliases = {
     qtyTon: ['qty', 'jumlah', 'qty_ton'],
     totalAmount: ['totalCost', 'totalBiaya', 'total', 'grandTotal', 'amount'],
@@ -15,7 +15,13 @@ function getFieldValue(item, key) {
     kiosName: ['kios', 'namaKios', 'kioskName'],
     driverName: ['driver', 'supir', 'namaSupir'],
     pricePerTon: ['price', 'harga', 'hargaSatuan'],
-    paymentStatus: ['status', 'statusPembayaran']
+    paymentStatus: ['status', 'statusPembayaran'],
+    branch: ['kabupaten', 'cabang'],
+    kabupaten: ['branch', 'cabang'],
+    kurangBayar: ['remainingAmount', 'sisa'],
+    nominal: ['amount', 'total'],
+    amount: ['nominal', 'total'],
+    uraian: ['description', 'notes', 'keterangan'],
   };
 
   if (aliases[key]) {
@@ -35,7 +41,7 @@ function parseDateValue(val) {
   if (!val) return NaN;
   if (val instanceof Date) return val.getTime();
   const str = String(val).trim();
-  
+
   if (/^\d{4}[-/]\d{2}[-/]\d{2}/.test(str)) {
     const t = Date.parse(str);
     if (!isNaN(t)) return t;
@@ -49,8 +55,75 @@ function parseDateValue(val) {
   return isNaN(fallback) ? NaN : fallback;
 }
 
+function compareByKey(a, b, key, dir) {
+  const valA = getFieldValue(a, key);
+  const valB = getFieldValue(b, key);
+
+  const emptyA = valA === undefined || valA === null || valA === '';
+  const emptyB = valB === undefined || valB === null || valB === '';
+  if (emptyA && emptyB) return 0;
+  if (emptyA) return 1;
+  if (emptyB) return -1;
+
+  // 1. Sorting Tanggal
+  if (key.toLowerCase().includes('date') || key.toLowerCase().includes('tanggal')) {
+    const dateA = parseDateValue(valA);
+    const dateB = parseDateValue(valB);
+    if (!isNaN(dateA) && !isNaN(dateB)) {
+      return dir === 'asc' ? dateA - dateB : dateB - dateA;
+    }
+  }
+
+  // 2. Sorting Angka / Numeric fields
+  const isNumericField = /qty|amount|cost|price|total|biaya|sisa|terbayar|kurang|nominal/i.test(key);
+  if (isNumericField || (typeof valA === 'number' && typeof valB === 'number')) {
+    const numA = Number(valA) || 0;
+    const numB = Number(valB) || 0;
+    return dir === 'asc' ? numA - numB : numB - numA;
+  }
+
+  // 3. String / Natural Sorting (DO No, Nama, Status)
+  const strA = String(valA);
+  const strB = String(valB);
+  const res = strA.localeCompare(strB, 'id-ID', { numeric: true, sensitivity: 'base' });
+  return dir === 'asc' ? res : -res;
+}
+
 // ─── Komponen mandiri (bukan di dalam hook) ───────────────────────────
-export function SortIcon({ colKey, sortKey, sortDir }) {
+export function SortIcon({ colKey, sortKey, sortDir, sortConfigs }) {
+  if (Array.isArray(sortConfigs)) {
+    const idx = sortConfigs.findIndex((c) => c.key === colKey);
+    if (idx === -1) {
+      return <span className="sort-icon sort-icon--idle">⇅</span>;
+    }
+    const dir = sortConfigs[idx].dir;
+    return (
+      <span className="sort-icon sort-icon--active" style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+        {sortConfigs.length > 1 && (
+          <span
+            style={{
+              backgroundColor: '#15803d',
+              color: '#ffffff',
+              borderRadius: '999px',
+              fontSize: '9px',
+              lineHeight: '13px',
+              minWidth: '13px',
+              height: '13px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: 800,
+              padding: '0 3px',
+            }}
+          >
+            {idx + 1}
+          </span>
+        )}
+        <span>{dir === 'asc' ? '▲' : '▼'}</span>
+      </span>
+    );
+  }
+
   if (sortKey !== colKey) {
     return <span className="sort-icon sort-icon--idle">⇅</span>;
   }
@@ -61,64 +134,78 @@ export function SortIcon({ colKey, sortKey, sortDir }) {
   );
 }
 
-// ─── Hook utama ───────────────────────────────────────────────────────
+// ─── Hook utama (Multi-column sorting) ─────────────────────────────────
 export function useSortableTable(data, defaultKey = '', defaultDir = 'asc') {
-  const [sortKey, setSortKey] = useState(defaultKey);
-  const [sortDir, setSortDir] = useState(defaultDir);
+  const [sortState, setSortState] = useState(() => ({
+    configs: defaultKey ? [{ key: defaultKey, dir: defaultDir }] : [],
+    isDefault: Boolean(defaultKey),
+  }));
+
+  const sortConfigs = sortState.configs;
 
   const handleSort = (key) => {
-    if (sortKey === key) {
-      setSortDir(prev => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortKey(key);
-      setSortDir('asc');
-    }
+    setSortState((prev) => {
+      // Jika masih memakai sortir bawaan (belum diklik user) dan user klik kolom lain,
+      // jadikan kolom yang baru diklik sebagai sortir #1 agar langsung terlihat efeknya.
+      if (prev.isDefault && prev.configs.length === 1 && prev.configs[0].key !== key) {
+        return {
+          configs: [{ key, dir: 'asc' }],
+          isDefault: false,
+        };
+      }
+
+      const idx = prev.configs.findIndex((c) => c.key === key);
+      if (idx === -1) {
+        return {
+          configs: [...prev.configs, { key, dir: 'asc' }],
+          isDefault: false,
+        };
+      }
+      const current = prev.configs[idx];
+      if (current.dir === 'asc') {
+        return {
+          configs: prev.configs.map((c, i) => (i === idx ? { ...c, dir: 'desc' } : c)),
+          isDefault: false,
+        };
+      }
+      // Klik ke-3 (dari desc) -> hapus kolom ini dari daftar sortir
+      return {
+        configs: prev.configs.filter((_, i) => i !== idx),
+        isDefault: false,
+      };
+    });
   };
 
+  const clearSorts = () => setSortState({ configs: [], isDefault: false });
+
   const sorted = useMemo(() => {
-    if (!sortKey || !Array.isArray(data)) return data;
+    if (!Array.isArray(data) || sortConfigs.length === 0) return data;
 
     return [...data].sort((a, b) => {
-      const valA = getFieldValue(a, sortKey);
-      const valB = getFieldValue(b, sortKey);
-
-      // Handle null/empty values (taruh nilai kosong di paling bawah)
-      const emptyA = valA === undefined || valA === null || valA === '';
-      const emptyB = valB === undefined || valB === null || valB === '';
-      if (emptyA && emptyB) return 0;
-      if (emptyA) return 1;
-      if (emptyB) return -1;
-
-      // 1. Sorting Tanggal
-      if (sortKey.toLowerCase().includes('date') || sortKey.toLowerCase().includes('tanggal')) {
-        const dateA = parseDateValue(valA);
-        const dateB = parseDateValue(valB);
-        if (!isNaN(dateA) && !isNaN(dateB)) {
-          return sortDir === 'asc' ? dateA - dateB : dateB - dateA;
-        }
+      for (const { key, dir } of sortConfigs) {
+        const cmp = compareByKey(a, b, key, dir);
+        if (cmp !== 0) return cmp;
       }
-
-      // 2. Sorting Angka / Numeric fields
-      const isNumericField = /qty|amount|cost|price|total|biaya|sisa|terbayar|kurang/i.test(sortKey);
-      if (isNumericField || (typeof valA === 'number' && typeof valB === 'number')) {
-        const numA = Number(valA) || 0;
-        const numB = Number(valB) || 0;
-        return sortDir === 'asc' ? numA - numB : numB - numA;
-      }
-
-      // 3. String / Natural Sorting (DO No, Nama, Status)
-      const strA = String(valA);
-      const strB = String(valB);
-      const res = strA.localeCompare(strB, 'id-ID', { numeric: true, sensitivity: 'base' });
-      return sortDir === 'asc' ? res : -res;
+      return 0;
     });
-  }, [data, sortKey, sortDir]);
+  }, [data, sortConfigs]);
 
-  const thProps = (colKey) => ({
-    className: 'sortable-th',
-    onClick: () => handleSort(colKey),
-    'data-active': sortKey === colKey ? 'true' : undefined,
-  });
+  const sortKey = sortConfigs[0]?.key || '';
+  const sortDir = sortConfigs[0]?.dir || 'asc';
 
-  return { sorted, sortKey, sortDir, handleSort, thProps };
+  const thProps = (colKey) => {
+    const idx = sortConfigs.findIndex((c) => c.key === colKey);
+    const active = idx !== -1;
+    const dirLabel = active ? (sortConfigs[idx].dir === 'asc' ? 'A→Z / Kecil→Besar' : 'Z→A / Besar→Kecil') : '';
+    return {
+      className: 'sortable-th',
+      onClick: () => handleSort(colKey),
+      'data-active': active ? 'true' : undefined,
+      title: active
+        ? `Sortir #${idx + 1} (${dirLabel}) — klik untuk ubah arah / lepas sortir`
+        : 'Klik untuk menambah sortir kolom ini',
+    };
+  };
+
+  return { sorted, sortKey, sortDir, sortConfigs, handleSort, clearSorts, thProps };
 }

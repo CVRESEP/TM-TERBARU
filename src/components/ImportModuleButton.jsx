@@ -4,7 +4,7 @@ export default function ImportModuleButton({
   moduleName, 
   onImport, 
   disabled = false, 
-  label = '📥 Import Data',
+  label = 'Import Data',
   style = {}
 }) {
   const [isImporting, setIsImporting] = useState(false);
@@ -88,7 +88,7 @@ export default function ImportModuleButton({
         disabled={disabled || isImporting}
         title={`Import Data ${moduleName} dari Excel/CSV ke Database Turso`}
       >
-        {isImporting ? '⏳ Membaca...' : label}
+        {isImporting ? 'Membaca...' : label}
       </button>
     </>
   );

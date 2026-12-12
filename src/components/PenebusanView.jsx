@@ -13,6 +13,7 @@ export default function PenebusanView({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [detailModalItem, setDetailModalItem] = useState(null);
+  const [onlyRemaining, setOnlyRemaining] = useState(false);
   const [filterState, setFilterState] = useState({
     mode: 'all', dailyDate: '', startDate: '', endDate: '', month: '',
     year: new Date().getFullYear().toString()
@@ -24,32 +25,110 @@ export default function PenebusanView({
                         (item.supplierName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                         (item.fertilizerName || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchDate = matchesDateFilter(item.date, filterState);
-    return matchBranch && matchSearch && matchDate;
+    if (!matchBranch || !matchSearch || !matchDate) return false;
+    if (onlyRemaining) {
+      const takenDO = (doList || [])
+        .filter(d => d.penebusanId === item.id || (item.doNo && d.doNo === item.doNo))
+        .reduce((s, d) => s + Number(d.qtyTon || 0), 0);
+      return Number(item.qtyTon || 0) - takenDO > 0.0001;
+    }
+    return true;
   });
 
   const formatRp = (v) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v);
-  const { sorted, sortKey, sortDir, thProps } = useSortableTable(filtered, 'date', 'desc');
+
+  const summary = filtered.reduce(
+    (acc, item) => {
+      const qty = Number(item.qtyTon || 0);
+      const val = Number(item.totalAmount || 0);
+      const takenDO = (doList || [])
+        .filter(d => d.penebusanId === item.id || (item.doNo && d.doNo === item.doNo))
+        .reduce((s, d) => s + Number(d.qtyTon || 0), 0);
+      acc.totalTon += qty;
+      acc.totalNominal += val;
+      acc.totalSisaKuota += Math.max(0, qty - takenDO);
+      return acc;
+    },
+    { totalTon: 0, totalNominal: 0, totalSisaKuota: 0 }
+  );
+  const { sorted, sortKey, sortDir, sortConfigs, thProps } = useSortableTable(filtered, 'date', 'desc');
   const { currentPage, setCurrentPage, totalPages, paginatedData, itemsPerPage, setItemsPerPage } = usePagination(sorted, 10);
 
   return (
     <div>
-      <div className="page-header-box">
-        <div>
-          <h2 className="page-title">{settings.stage1Name || '1. Penebusan Supplier'}</h2>
-          <p className="page-desc">Pencatatan penebusan kuota pupuk. <strong>Nomor DO</strong> diinput di tahap ini sebagai kunci seluruh alur transaksi.</p>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
-          {/* Main Action Button */}
-          <button 
-            className="btn-primary" 
-            style={{ padding: '10px 20px', fontSize: '15px', fontWeight: 'bold' }} 
-            onClick={() => onAddNew('penebusan')}
+      <div className="page-header-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap' }}>
+        {/* Bagian Kiri: Ringkasan */}
+        <div style={{ flex: '1 1 420px', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px', alignItems: 'center', minWidth: 0 }}>
+          <div
+            className="summary-stat-item"
+            onClick={() => {
+              setOnlyRemaining(false);
+              setSearchTerm('');
+              setCurrentPage(1);
+            }}
+            title="Klik untuk tampilkan semua data Penebusan"
+            style={{ borderLeft: '4px solid #1d4ed8', minWidth: 0, backgroundColor: !onlyRemaining ? undefined : 'transparent' }}
           >
-            + Input Penebusan Baru
-          </button>
-          
-          {/* Secondary Buttons Row */}
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Total Kuota Penebusan</div>
+            <div style={{ fontSize: '16px', fontWeight: 800, color: '#1d4ed8', marginTop: '2px', whiteSpace: 'nowrap' }}>
+              {summary.totalTon.toFixed(1)} Ton
+            </div>
+            <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '1px' }}>{filtered.length} Transaksi DO</div>
+          </div>
+          <div
+            className="summary-stat-item"
+            onClick={() => thProps('totalAmount').onClick()}
+            title="Klik untuk urutkan berdasarkan Nominal Penebusan"
+            style={{ borderLeft: '4px solid #15803d', minWidth: 0 }}
+          >
+            <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Total Nominal Penebusan</div>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: '#15803d', marginTop: '2px', whiteSpace: 'nowrap' }}>
+              {formatRp(summary.totalNominal)}
+            </div>
+            <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '1px' }}>Klik untuk sortir nominal</div>
+          </div>
+          <div
+            className="summary-stat-item"
+            onClick={() => {
+              setOnlyRemaining(prev => !prev);
+              setCurrentPage(1);
+            }}
+            title="Klik untuk saring DO yang masih memiliki sisa kuota"
+            style={{
+              borderLeft: `4px solid ${summary.totalSisaKuota > 0 ? '#b45309' : '#64748b'}`,
+              minWidth: 0,
+              backgroundColor: onlyRemaining ? '#fffbeb' : undefined,
+            }}
+          >
+            <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Sisa Kuota Belum DO</div>
+            <div style={{ fontSize: '16px', fontWeight: 800, color: summary.totalSisaKuota > 0 ? '#b45309' : '#64748b', marginTop: '2px', whiteSpace: 'nowrap' }}>
+              {summary.totalSisaKuota.toFixed(1)} Ton
+            </div>
+            <div style={{ fontSize: '10.5px', color: onlyRemaining ? '#b45309' : '#64748b', fontWeight: onlyRemaining ? 700 : 400, marginTop: '1px' }}>
+              {onlyRemaining ? 'Filter aktif (klik reset)' : 'Klik saring sisa > 0'}
+            </div>
+          </div>
+        </div>
+
+        {/* Sekat Pemisah */}
+        <div style={{ width: '1px', backgroundColor: '#e2e8f0', alignSelf: 'stretch' }} />
+
+        {/* Bagian Kanan: Judul & Aksi */}
+        <div style={{ flex: '1.25 1 480px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0 }}>
+              <h2 className="page-title" style={{ margin: 0 }}>{settings.stage1Name || '1. Penebusan Supplier'}</h2>
+              <p className="page-desc" style={{ margin: '2px 0 0 0' }}>Pencatatan penebusan kuota pupuk. <strong>Nomor DO</strong> sebagai kunci alur transaksi.</p>
+            </div>
+            <button 
+              className="btn-primary" 
+              style={{ padding: '8px 16px', fontSize: '13.5px', fontWeight: 'bold', whiteSpace: 'nowrap' }} 
+              onClick={() => onAddNew('penebusan')}
+            >
+              + Input Penebusan Baru
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {onNavigate && (
               <>
                 <button className="btn-secondary" onClick={() => onNavigate('dashboard')}>
@@ -68,11 +147,11 @@ export default function PenebusanView({
                 onClick={() => onSyncData('Sinkronisasi Penebusan')}
                 title="Sinkronkan data penebusan dengan database Turso"
               >
-                🔄 Sinkronkan Data
+                Sinkronkan Data
               </button>
             )}
             {onImportModuleData && (
-              <ImportModuleButton moduleName="penebusan" onImport={onImportModuleData} label="📥 Import Penebusan" />
+              <ImportModuleButton moduleName="penebusan" onImport={onImportModuleData} label="Import Penebusan" />
             )}
           </div>
         </div>
@@ -85,7 +164,7 @@ export default function PenebusanView({
         {selectedIds.length > 0 && (
           <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', padding: '10px 14px', borderRadius: '8px', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '13px', color: '#991b1b', fontWeight: 700 }}>
-              📌 <strong>{selectedIds.length}</strong> data penebusan dipilih
+               <strong>{selectedIds.length}</strong>data penebusan dipilih
             </span>
             <button 
               className="btn-danger" 
@@ -97,7 +176,7 @@ export default function PenebusanView({
                 }
               }}
             >
-              🗑️ Hapus {selectedIds.length} Data Terpilih
+               Hapus {selectedIds.length} Data Terpilih
             </button>
           </div>
         )}
@@ -126,15 +205,15 @@ export default function PenebusanView({
                   title="Pilih Semua di Halaman Ini"
                 />
               </th>
-              <th {...thProps('branch')} className="sortable-th text-center" style={{ width: '90px' }}>Cabang <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('date')} className="sortable-th text-center" style={{ width: '100px' }}>Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('supplierName')} className="sortable-th" >Supplier <SortIcon colKey="supplierName" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('fertilizerName')} className="sortable-th" >Jenis Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('qtyTon')} className="sortable-th text-right" >Qty Penebusan (Ton) <SortIcon colKey="qtyTon" sortKey={sortKey} sortDir={sortDir} /></th>
+              <th {...thProps('branch')} className="sortable-th text-center" style={{ width: '90px' }}>Cabang <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('date')} className="sortable-th text-center" style={{ width: '100px' }}>Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('supplierName')} className="sortable-th" >Supplier <SortIcon colKey="supplierName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('fertilizerName')} className="sortable-th" >Jenis Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('qtyTon')} className="sortable-th text-right" >Qty Penebusan (Ton) <SortIcon colKey="qtyTon" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th className="text-right" >Sudah Di-DO (Ton)</th>
               <th className="text-right" >Sisa Kuota (Ton)</th>
-              <th {...thProps('totalAmount')} className="sortable-th text-right" >Total Biaya <SortIcon colKey="totalAmount" sortKey={sortKey} sortDir={sortDir} /></th>
+              <th {...thProps('totalAmount')} className="sortable-th text-right" >Total Biaya <SortIcon colKey="totalAmount" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th className="text-center" >Aksi</th>
             </tr>
           </thead>

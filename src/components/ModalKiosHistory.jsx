@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { formatDateDisplay } from '../utils/currency';
 import { getPenyaluranPaymentStats } from '../utils/paymentStats';
+import { useSortableTable, SortIcon } from '../utils/useSortableTable';
 
 export default function ModalKiosHistory({
   kios,
@@ -13,66 +14,125 @@ export default function ModalKiosHistory({
 }) {
   const [activeTab, setActiveTab] = useState('salur'); // 'salur' | 'bayar'
 
-  if (!kios) return null;
-
-  const formatRp = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
-
   // Helper pencocokan kios fleksibel (support ID, Name, & Code dari data legacy)
-  const matchKios = (item) => {
-    if (!item) return false;
+  const kiosSalur = useMemo(() => {
+    if (!kios) return [];
     const kId = String(kios.id || '').toLowerCase().trim();
     const kName = String(kios.name || '').toLowerCase().trim();
     const kCode = String(kios.code || '').toLowerCase().trim();
 
-    const itemKId = String(item.kiosId || '').toLowerCase().trim();
-    const itemKName = String(item.kiosName || '').toLowerCase().trim();
+    return (penyaluranList || [])
+      .filter((item) => {
+        if (!item) return false;
+        const itemKId = String(item.kiosId || '').toLowerCase().trim();
+        const itemKName = String(item.kiosName || '').toLowerCase().trim();
+        return (
+          (itemKId && itemKId === kId) ||
+          (itemKName && itemKName === kName) ||
+          (itemKId && itemKId === kName) ||
+          (itemKId && itemKId === kCode) ||
+          (itemKName && itemKName === kId)
+        );
+      })
+      .map((p) => {
+        const stats = getPenyaluranPaymentStats(p, payments);
+        return {
+          ...p,
+          totalTagihanCalc: stats.totalTagihan,
+          terbayar: stats.terbayar,
+          kurangBayar: stats.sisa,
+          paymentStatus: stats.sisa === 0 ? 'Lunas' : 'Tempo',
+        };
+      });
+  }, [kios, penyaluranList, payments]);
 
-    return (
-      (itemKId && itemKId === kId) ||
-      (itemKName && itemKName === kName) ||
-      (itemKId && itemKId === kName) ||
-      (itemKId && itemKId === kCode) ||
-      (itemKName && itemKName === kId)
-    );
-  };
+  const kiosPayments = useMemo(() => {
+    if (!kios) return [];
+    const kId = String(kios.id || '').toLowerCase().trim();
+    const kName = String(kios.name || '').toLowerCase().trim();
+    const kCode = String(kios.code || '').toLowerCase().trim();
+    return (payments || []).filter((item) => {
+      if (!item) return false;
+      const itemKId = String(item.kiosId || '').toLowerCase().trim();
+      const itemKName = String(item.kiosName || '').toLowerCase().trim();
+      return (
+        (itemKId && itemKId === kId) ||
+        (itemKName && itemKName === kName) ||
+        (itemKId && itemKId === kName) ||
+        (itemKId && itemKId === kCode) ||
+        (itemKName && itemKName === kId)
+      );
+    });
+  }, [kios, payments]);
 
-  // Filter transactions for this specific kiosk
-  const kiosSalur = (penyaluranList || []).filter(p => matchKios(p));
-  const kiosPayments = (payments || []).filter(pm => matchKios(pm));
-  const kiosDeposits = (deposits || []).filter(d => matchKios(d));
+  const kiosDeposits = useMemo(() => {
+    if (!kios) return [];
+    const kId = String(kios.id || '').toLowerCase().trim();
+    const kName = String(kios.name || '').toLowerCase().trim();
+    const kCode = String(kios.code || '').toLowerCase().trim();
+    return (deposits || []).filter((item) => {
+      if (!item) return false;
+      const itemKId = String(item.kiosId || '').toLowerCase().trim();
+      const itemKName = String(item.kiosName || '').toLowerCase().trim();
+      return (
+        (itemKId && itemKId === kId) ||
+        (itemKName && itemKName === kName) ||
+        (itemKId && itemKId === kName) ||
+        (itemKId && itemKId === kCode) ||
+        (itemKName && itemKName === kId)
+      );
+    });
+  }, [kios, deposits]);
+
+  const combinedHistory = useMemo(() => {
+    const kiosDpLogs = kiosSalur
+      .filter((p) => Number(p?.dpAmount || p?.diBayar || 0) > 0)
+      .map((p) => ({
+        id: `DP-${p.id}`,
+        date: p.date,
+        doNo: p.doNo || p.id,
+        amount: Number(p.dpAmount || p.diBayar || 0),
+        logType: 'DP Penyaluran',
+        method: 'Tunai (DP Awal)',
+        notes: `Pembayaran Awal (DP) saat Penyaluran: ${p.fertilizerName || ''} (${Number(p.qtyTon || p.qty || 0)} Ton)`
+      }));
+
+    return [
+      ...kiosPayments.map((p) => ({ ...p, logType: 'Pelunasan', method: p.method || p.paymentMethod })),
+      ...kiosDeposits.map((d) => ({ ...d, logType: 'Deposit', method: d.method || d.paymentMethod })),
+      ...kiosDpLogs
+    ];
+  }, [kiosSalur, kiosPayments, kiosDeposits]);
+
+  const {
+    sorted: sortedSalur,
+    sortKey: sortKeySalur,
+    sortDir: sortDirSalur,
+    sortConfigs: sortConfigsSalur,
+    thProps: thSalur
+  } = useSortableTable(kiosSalur, 'date', 'desc');
+
+  const {
+    sorted: sortedHistory,
+    sortKey: sortKeyHistory,
+    sortDir: sortDirHistory,
+    sortConfigs: sortConfigsHistory,
+    thProps: thHistory
+  } = useSortableTable(combinedHistory, 'date', 'desc');
+
+  if (!kios) return null;
+
+  const formatRp = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
 
   // Financial calculations
-  const totalTagihan = kiosSalur.reduce((s, p) => s + Number(p?.totalAmount || 0), 0);
-  
-  const getStats = (pItem) => getPenyaluranPaymentStats(pItem, payments);
-
-  const totalTerbayar = kiosSalur.reduce((s, p) => s + getStats(p).terbayar, 0);
+  const totalTagihan = kiosSalur.reduce((s, p) => s + Number(p?.totalTagihanCalc || p?.totalAmount || 0), 0);
+  const totalTerbayar = kiosSalur.reduce((s, p) => s + Number(p?.terbayar || 0), 0);
   const kekuranganPembayaran = Math.max(0, totalTagihan - totalTerbayar);
   const depositTotal = kiosDeposits.reduce((s, d) => s + Number(d?.amount || 0), 0);
 
-  // DP payments directly made at Penyaluran time
-  const kiosDpLogs = kiosSalur
-    .filter(p => Number(p?.dpAmount || p?.diBayar || 0) > 0)
-    .map(p => ({
-      id: `DP-${p.id}`,
-      date: p.date,
-      doNo: p.doNo || p.id,
-      amount: Number(p.dpAmount || p.diBayar || 0),
-      logType: 'DP Penyaluran',
-      method: 'Tunai (DP Awal)',
-      notes: `Pembayaran Awal (DP) saat Penyaluran: ${p.fertilizerName || ''} (${Number(p.qtyTon || p.qty || 0)} Ton)`
-    }));
-
-  // Combine payments & deposits & DP for complete audit trail
-  const combinedHistory = [
-    ...kiosPayments.map(p => ({ ...p, logType: 'Pelunasan', method: p.method || p.paymentMethod })),
-    ...kiosDeposits.map(d => ({ ...d, logType: 'Deposit', method: d.method || d.paymentMethod })),
-    ...kiosDpLogs
-  ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" style={{ maxWidth: '850px', width: '92%' }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-content" style={{ maxWidth: '880px', width: '92%' }} onClick={(e) => e.stopPropagation()}>
         {/* MODAL HEADER */}
         <div className="modal-header" style={{ borderBottom: '2px solid #e2e8f0', paddingBottom: '12px' }}>
           <div>
@@ -145,36 +205,33 @@ export default function ModalKiosHistory({
               <table className="data-table" style={{ fontSize: '12px' }}>
                 <thead>
                   <tr>
-                    <th>Tanggal</th>
-                    <th style={{ backgroundColor: '#dcfce7' }}>Nomor DO</th>
-                    <th>Pupuk</th>
-                    <th>Qty (Ton)</th>
-                    <th>Total Tagihan</th>
-                    <th>Terbayar</th>
-                    <th>Kekurangan</th>
-                    <th>Status</th>
+                    <th {...thSalur('date')} className="sortable-th">Tanggal <SortIcon colKey="date" sortKey={sortKeySalur} sortDir={sortDirSalur} sortConfigs={sortConfigsSalur} /></th>
+                    <th {...thSalur('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKeySalur} sortDir={sortDirSalur} sortConfigs={sortConfigsSalur} /></th>
+                    <th {...thSalur('fertilizerName')} className="sortable-th">Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKeySalur} sortDir={sortDirSalur} sortConfigs={sortConfigsSalur} /></th>
+                    <th {...thSalur('qtyTon')} className="sortable-th">Qty (Ton) <SortIcon colKey="qtyTon" sortKey={sortKeySalur} sortDir={sortDirSalur} sortConfigs={sortConfigsSalur} /></th>
+                    <th {...thSalur('totalTagihanCalc')} className="sortable-th">Total Tagihan <SortIcon colKey="totalTagihanCalc" sortKey={sortKeySalur} sortDir={sortDirSalur} sortConfigs={sortConfigsSalur} /></th>
+                    <th {...thSalur('terbayar')} className="sortable-th">Terbayar <SortIcon colKey="terbayar" sortKey={sortKeySalur} sortDir={sortDirSalur} sortConfigs={sortConfigsSalur} /></th>
+                    <th {...thSalur('kurangBayar')} className="sortable-th">Kekurangan <SortIcon colKey="kurangBayar" sortKey={sortKeySalur} sortDir={sortDirSalur} sortConfigs={sortConfigsSalur} /></th>
+                    <th {...thSalur('paymentStatus')} className="sortable-th">Status <SortIcon colKey="paymentStatus" sortKey={sortKeySalur} sortDir={sortDirSalur} sortConfigs={sortConfigsSalur} /></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {kiosSalur.map(p => {
-                    const stats = getStats(p);
-                    return (
-                      <tr key={p.id}>
-                        <td>{formatDateDisplay(p.date)}</td>
-                        <td style={{ fontWeight: 800, color: '#15803d', fontFamily: 'monospace' }}>{p.doNo}</td>
-                        <td style={{ fontWeight: 600 }}>{p.fertilizerName}</td>
-                        <td style={{ fontWeight: 700 }}>{Number(p.qtyTon || 0).toFixed(1)} Ton</td>
-                        <td>{formatRp(stats.total)}</td>
-                        <td style={{ color: '#15803d', fontWeight: 600 }}>{formatRp(stats.terbayar)}</td>
-                        <td style={{ color: stats.sisa > 0 ? '#dc2626' : '#6b7280', fontWeight: 700 }}>{formatRp(stats.sisa)}</td>
-                        <td>
-                          <span className={`badge ${stats.sisa === 0 ? 'badge-success' : 'badge-warning'}`}>
-                            {stats.sisa === 0 ? 'Lunas' : 'Tempo'}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {sortedSalur.map(p => (
+                    <tr key={p.id}>
+                      <td>{formatDateDisplay(p.date)}</td>
+                      <td style={{ fontWeight: 800, color: '#15803d', fontFamily: 'monospace' }}>{p.doNo}</td>
+                      <td style={{ fontWeight: 600 }}>{p.fertilizerName}</td>
+                      <td style={{ fontWeight: 700 }}>{Number(p.qtyTon || 0).toFixed(1)} Ton</td>
+                      <td>{formatRp(p.totalTagihanCalc)}</td>
+                      <td style={{ color: '#15803d', fontWeight: 600 }}>{formatRp(p.terbayar)}</td>
+                      <td style={{ color: p.kurangBayar > 0 ? '#dc2626' : '#6b7280', fontWeight: 700 }}>{formatRp(p.kurangBayar)}</td>
+                      <td>
+                        <span className={`badge ${p.kurangBayar === 0 ? 'badge-success' : 'badge-warning'}`}>
+                          {p.paymentStatus}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
                   {kiosSalur.length === 0 && (
                     <tr><td colSpan={8} style={{ textAlign: 'center', padding: '16px', color: '#6b7280' }}>Belum ada riwayat penyaluran pupuk untuk kios ini.</td></tr>
                   )}
@@ -189,15 +246,15 @@ export default function ModalKiosHistory({
               <table className="data-table" style={{ fontSize: '12px' }}>
                 <thead>
                   <tr>
-                    <th>Tanggal</th>
-                    <th>Tipe Log</th>
-                    <th>No. DO Terkait</th>
-                    <th>Nominal (Rp)</th>
-                    <th>Metode / Keterangan</th>
+                    <th {...thHistory('date')} className="sortable-th">Tanggal <SortIcon colKey="date" sortKey={sortKeyHistory} sortDir={sortDirHistory} sortConfigs={sortConfigsHistory} /></th>
+                    <th {...thHistory('logType')} className="sortable-th">Tipe Log <SortIcon colKey="logType" sortKey={sortKeyHistory} sortDir={sortDirHistory} sortConfigs={sortConfigsHistory} /></th>
+                    <th {...thHistory('doNo')} className="sortable-th">No. DO Terkait <SortIcon colKey="doNo" sortKey={sortKeyHistory} sortDir={sortDirHistory} sortConfigs={sortConfigsHistory} /></th>
+                    <th {...thHistory('amount')} className="sortable-th">Nominal (Rp) <SortIcon colKey="amount" sortKey={sortKeyHistory} sortDir={sortDirHistory} sortConfigs={sortConfigsHistory} /></th>
+                    <th {...thHistory('notes')} className="sortable-th">Metode / Keterangan <SortIcon colKey="notes" sortKey={sortKeyHistory} sortDir={sortDirHistory} sortConfigs={sortConfigsHistory} /></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {combinedHistory.map(log => (
+                  {sortedHistory.map(log => (
                     <tr key={log.id}>
                       <td>{formatDateDisplay(log.date)}</td>
                       <td>

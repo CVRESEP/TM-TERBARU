@@ -6,6 +6,8 @@ import { usePagination } from '../utils/usePagination';
 import TablePagination from './TablePagination';
 import ImportModuleButton from './ImportModuleButton';
 import SearchableSelect from './SearchableSelect';
+import ModalKasPdfPreview from './ModalKasPdfPreview';
+import { buildKasReportData } from '../utils/exportKasPdf';
 
 const DEFAULT_ITEM_RATE = (rateVal = 0, defaultCalc = 'perTon', defaultCap = 8) => ({
   rate: rateVal,
@@ -41,11 +43,13 @@ export default function KasAngkutanView({
   doList = [],
   onAddKasAngkutan,
   onDeleteKasAngkutan,
+  onDeleteMultiple,
   settings = {},
   onSaveSettings,
   onImportModuleData,
   onTransferKas,
-  onSyncData
+  onSyncData,
+  currentUser
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
@@ -136,6 +140,7 @@ export default function KasAngkutanView({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [detailPenyaluranModal, setDetailPenyaluranModal] = useState(null);
+  const [pdfPreviewData, setPdfPreviewData] = useState(null);
 
   // Form State (Matching Screenshot exactly)
   const [kabupaten, setKabupaten] = useState(selectedBranch === 'ALL' ? (settings.branch1Name || 'MAGETAN').toUpperCase() : selectedBranch.toUpperCase());
@@ -181,7 +186,7 @@ export default function KasAngkutanView({
     return matchBranch && matchSearch && matchDate;
   });
 
-  const { sorted, sortKey, sortDir, thProps } = useSortableTable(filtered, 'date', 'desc');
+  const { sorted, sortKey, sortDir, sortConfigs, thProps } = useSortableTable(filtered, 'date', 'desc');
   const { currentPage, setCurrentPage, totalPages, paginatedData, itemsPerPage, setItemsPerPage } = usePagination(sorted, 10);
 
   const calcRawTotals = (items) => {
@@ -479,7 +484,7 @@ export default function KasAngkutanView({
                 onClick={handleOpenTransfer}
                 title="Transfer saldo dari Kas Angkutan ke Kas Umum"
               >
-                <span>⇄</span>
+                <span></span>
                 <span>Transfer ke Kas Umum</span>
               </button>
             )}
@@ -491,15 +496,32 @@ export default function KasAngkutanView({
                 onClick={() => onSyncData('Sinkronisasi Kas Angkutan')}
                 title="Sinkronkan data kas angkutan dengan database Turso"
               >
-                🔄 Sinkronkan Data
+                 Sinkronkan Data
               </button>
             )}
             <button className="btn-secondary" style={{ backgroundColor: '#fff', border: '1px solid #166534', color: '#166534', fontWeight: 700 }} onClick={() => setIsRatesModalOpen(true)}>
               Pengaturan Tarif Biaya
             </button>
             {onImportModuleData && (
-              <ImportModuleButton moduleName="kas_angkutan" onImport={onImportModuleData} label="📥 Import Kas Angkutan" />
+              <ImportModuleButton moduleName="kas_angkutan"onImport={onImportModuleData} label="Import Kas Angkutan" />
             )}
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', fontWeight: 700 }}
+              onClick={() => setPdfPreviewData(buildKasReportData({
+                mode: 'kas_angkutan',
+                items: filtered,
+                selectedBranch,
+                filterState,
+                settings,
+                searchTerm,
+                currentUser
+              }))}
+              title="Export Laporan Keuangan Kas Angkutan ke PDF / Cetak"
+            >
+               Export PDF Laporan
+            </button>
           </div>
         </div>
       </div>
@@ -535,7 +557,10 @@ export default function KasAngkutanView({
               className="btn-danger" 
               style={{ fontSize: '12px', padding: '5px 12px', fontWeight: 800 }}
               onClick={() => {
-                if (window.confirm(`Yakin ingin menghapus ${selectedIds.length} data kas angkutan terpilih?`)) {
+                if (onDeleteMultiple) {
+                  onDeleteMultiple('kas_angkutan', selectedIds);
+                  setSelectedIds([]);
+                } else if (window.confirm(`Yakin ingin menghapus ${selectedIds.length} data kas angkutan terpilih?`)) {
                   selectedIds.forEach(id => onDeleteKasAngkutan(id));
                   setSelectedIds([]);
                 }
@@ -577,15 +602,15 @@ export default function KasAngkutanView({
                 />
               </th>
               <th style={{ width: '45px' }} className="text-center">NO</th>
-              <th {...thProps('kabupaten')} className="sortable-th text-center">Cabang <SortIcon colKey="kabupaten" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('date')} className="sortable-th text-center">Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('type')} className="sortable-th text-center">Tipe <SortIcon colKey="type" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>No. DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('penyaluranNo')} className="sortable-th">No. Penyaluran <SortIcon colKey="penyaluranNo" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('kiosName')} className="sortable-th">Nama Kios <SortIcon colKey="kiosName" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('uraian')} className="sortable-th">Uraian <SortIcon colKey="uraian" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('nominal')} className="sortable-th text-right">Nominal <SortIcon colKey="nominal" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('driverName')} className="sortable-th">Nama Sopir <SortIcon colKey="driverName" sortKey={sortDir ? sortKey : undefined} /></th>
+              <th {...thProps('kabupaten')} className="sortable-th text-center">Cabang <SortIcon colKey="kabupaten" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('date')} className="sortable-th text-center">Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('type')} className="sortable-th text-center">Tipe <SortIcon colKey="type" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>No. DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('penyaluranNo')} className="sortable-th">No. Penyaluran <SortIcon colKey="penyaluranNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('kiosName')} className="sortable-th">Nama Kios <SortIcon colKey="kiosName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('uraian')} className="sortable-th">Uraian <SortIcon colKey="uraian" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('nominal')} className="sortable-th text-right">Nominal <SortIcon colKey="nominal" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('driverName')} className="sortable-th">Nama Sopir <SortIcon colKey="driverName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th className="text-center">Aksi</th>
             </tr>
           </thead>
@@ -1297,7 +1322,7 @@ export default function KasAngkutanView({
         <div className="modal-overlay" style={{ zIndex: 9999 }} onClick={() => setIsTransferModalOpen(false)}>
           <div className="modal-content" style={{ maxWidth: '480px', borderRadius: '16px', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header" style={{ backgroundColor: '#1e3a8a', color: '#fff' }}>
-              <div>⇄ Transfer Kas: Kas Angkutan → Kas Umum</div>
+              <div>Transfer Kas: Kas Angkutan → Kas Umum</div>
               <button className="btn-secondary" onClick={() => setIsTransferModalOpen(false)} style={{ color: '#fff' }}>Tutup</button>
             </div>
             <form onSubmit={handleSubmitTransfer}>
@@ -1357,12 +1382,13 @@ export default function KasAngkutanView({
 
               <div className="modal-footer" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', padding: '14px 20px', borderTop: '1px solid #e2e8f0' }}>
                 <button type="button" className="btn-secondary" onClick={() => setIsTransferModalOpen(false)}>Batal</button>
-                <button type="submit" className="btn-primary" style={{ backgroundColor: '#2563eb' }}>Kirim Transfer Saldo ⇄</button>
+                <button type="submit"className="btn-primary"style={{ backgroundColor: '#2563eb' }}>Kirim Transfer Saldo </button>
               </div>
             </form>
           </div>
         </div>
       )}
+      <ModalKasPdfPreview reportData={pdfPreviewData} onClose={() => setPdfPreviewData(null)} />
     </div>
   );
 }

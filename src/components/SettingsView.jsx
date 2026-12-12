@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { DEFAULT_SETTINGS, DEFAULT_USERS } from '../data/initialData';
 import ModalNotification from './ModalNotification';
 import ModalUser from './ModalUser';
@@ -19,16 +19,17 @@ const sectionLabels = {
 };
 
 // Reusable field row
-function FieldRow({ label, settingKey, formData, onChange }) {
+function FieldRow({ label, settingKey, formData, onChange, required = true, placeholder = '' }) {
   return (
     <div className="form-group">
       <label className="form-label">{label}:</label>
       <input
         type="text"
         className="form-input"
+        placeholder={placeholder}
         value={formData[settingKey] || ''}
         onChange={(e) => onChange(settingKey, e.target.value)}
-        required
+        required={required}
       />
     </div>
   );
@@ -45,7 +46,14 @@ export default function SettingsView({
 }) {
   const [activeSection, setActiveSection] = useState('profil');
   const [formData, setFormData] = useState({ ...DEFAULT_SETTINGS, ...settings });
+  const [isDirty, setIsDirty] = useState(false);
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!isDirty) {
+      setFormData({ ...DEFAULT_SETTINGS, ...settings });
+    }
+  }, [settings, isDirty]);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [importStatus, setImportStatus] = useState('');
 
@@ -68,11 +76,13 @@ export default function SettingsView({
 
   const handleChange = (key, value) => {
     setSaved(false);
+    setIsDirty(true);
     setFormData(prev => ({ ...prev, [key]: value }));
   };
 
   const handleSave = () => {
     onSaveSettings(formData);
+    setIsDirty(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };
@@ -83,6 +93,7 @@ export default function SettingsView({
 
   const executeReset = () => {
     setFormData(DEFAULT_SETTINGS);
+    setIsDirty(false);
     onSaveSettings(DEFAULT_SETTINGS);
     setShowResetConfirm(false);
   };
@@ -170,6 +181,42 @@ export default function SettingsView({
           <div className="form-row">
             <FieldRow label="Nama Cabang 1 (cth: Magetan)" settingKey="branch1Name" formData={formData} onChange={handleChange} />
             <FieldRow label="Nama Cabang 2 (cth: Sragen)" settingKey="branch2Name" formData={formData} onChange={handleChange} />
+          </div>
+          <div className="form-row">
+            <FieldRow
+              label={`Nama Perusahaan Cabang ${formData.branch1Name || 'Magetan'}`}
+              settingKey="companyNameBranch1"
+              formData={formData}
+              onChange={handleChange}
+              required={false}
+              placeholder={formData.companyName || 'cth: PT TANI MAKMUR TUNAS MUDA'}
+            />
+            <FieldRow
+              label={`Nama Perusahaan Cabang ${formData.branch2Name || 'Sragen'}`}
+              settingKey="companyNameBranch2"
+              formData={formData}
+              onChange={handleChange}
+              required={false}
+              placeholder={formData.companyName || 'cth: UD TANI MAKMUR SRAGEN'}
+            />
+          </div>
+          <div className="form-row">
+            <FieldRow
+              label={`Nama Direktur Cabang ${formData.branch1Name || 'Magetan'}`}
+              settingKey="directorBranch1"
+              formData={formData}
+              onChange={handleChange}
+              required={false}
+              placeholder="cth: Bpk. Ahmad / Direktur Cabang 1"
+            />
+            <FieldRow
+              label={`Nama Direktur Cabang ${formData.branch2Name || 'Sragen'}`}
+              settingKey="directorBranch2"
+              formData={formData}
+              onChange={handleChange}
+              required={false}
+              placeholder="cth: Bpk. Budi / Direktur Cabang 2"
+            />
           </div>
           <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '4px', padding: '10px 14px', marginTop: '4px', fontSize: '12px' }}>
             <strong>Preview Header Aplikasi:</strong>
@@ -273,7 +320,7 @@ export default function SettingsView({
           
           {formData.migrationMode && (
             <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '4px', padding: '12px', marginTop: '12px', fontSize: '12px', color: '#92400e' }}>
-              <strong>⚠️ Peringatan:</strong> Selama Mode Migrasi aktif, penginputan/import data tidak akan divalidasi dengan ketat terhadap ketersediaan data di tabel lain. Pastikan Anda menonaktifkan mode ini kembali setelah selesai melakukan migrasi.
+              <strong>Peringatan:</strong>Selama Mode Migrasi aktif, penginputan/import data tidak akan divalidasi dengan ketat terhadap ketersediaan data di tabel lain. Pastikan Anda menonaktifkan mode ini kembali setelah selesai melakukan migrasi.
             </div>
           )}
         </div>
@@ -462,11 +509,11 @@ export default function SettingsView({
 
                       XLSX.writeFile(wb, `Backup_Semua_Data_TaniMakmur_${new Date().toISOString().slice(0, 10)}.xlsx`);
                     } catch (err) {
-                      setImportStatus(`❌ Gagal mengekspor Excel: ${err.message}`);
+                      setImportStatus(`Gagal mengekspor Excel: ${err.message}`);
                     }
                   }}
                 >
-                  📊 Unduh Semua Data (.XLSX Excel)
+                   Unduh Semua Data (.XLSX Excel)
                 </button>
                 <button 
                   type="button" 
@@ -521,7 +568,7 @@ export default function SettingsView({
                   const reader = new FileReader();
 
                   if (isExcelOrCSV) {
-                    setImportStatus('⏳ Membaca file Excel/CSV...');
+                    setImportStatus('Membaca file Excel/CSV...');
                     reader.onload = async (event) => {
                       try {
                         const XLSX = await import('xlsx');
@@ -558,7 +605,7 @@ export default function SettingsView({
                           }
                         });
 
-                        setImportStatus('⏳ Mengolah data Excel & menyinkronkan ke Turso Database Cloud...');
+                        setImportStatus('Mengolah data Excel & menyinkronkan ke Turso Database Cloud...');
                         if (onImportData) {
                           const success = onImportData(importedData);
                           if (success) {
@@ -566,20 +613,20 @@ export default function SettingsView({
                               const res = await syncDataToTurso(importedData, { tursoUrl: tursoDbUrl, tursoToken: tursoDbToken });
                               setImportStatus(`✅ Import data Excel/CSV berhasil! ${res.message || 'Seluruh data sheet telah disimpan di browser & Turso Cloud Database.'}`);
                             } catch (tursoErr) {
-                              setImportStatus(`⚠️ Data tersimpan lokal, namun Sync Turso: ${tursoErr.message}`);
+                              setImportStatus(`Data tersimpan lokal, namun Sync Turso: ${tursoErr.message}`);
                             }
                           } else {
-                            setImportStatus('❌ Gagal mengimpor data. Format sheet tidak cocok.');
+                            setImportStatus('Gagal mengimpor data. Format sheet tidak cocok.');
                           }
                         }
                       } catch (err) {
                         console.error('Import Error:', err);
-                        setImportStatus(`❌ Gagal membaca file Excel/CSV: ${err.message}`);
+                        setImportStatus(`Gagal membaca file Excel/CSV: ${err.message}`);
                       }
                     };
                     reader.readAsArrayBuffer(file);
                   } else {
-                    setImportStatus('⏳ Membaca file JSON & mengunggah ke Turso Database Cloud...');
+                    setImportStatus('Membaca file JSON & mengunggah ke Turso Database Cloud...');
                     reader.onload = async (event) => {
                       try {
                         const parsed = JSON.parse(event.target.result);
@@ -590,14 +637,14 @@ export default function SettingsView({
                               const res = await syncDataToTurso(parsed, { tursoUrl: tursoDbUrl, tursoToken: tursoDbToken });
                               setImportStatus(`✅ Mutasi & Impor data berhasil! ${res.message || 'Seluruh data telah tersimpan di browser & Turso Cloud Database.'}`);
                             } catch (tursoErr) {
-                              setImportStatus(`⚠️ Data tersimpan lokal, namun Sync Turso: ${tursoErr.message}`);
+                              setImportStatus(`Data tersimpan lokal, namun Sync Turso: ${tursoErr.message}`);
                             }
                           } else {
-                            setImportStatus('❌ Gagal mengimpor data. Format file JSON tidak valid.');
+                            setImportStatus('Gagal mengimpor data. Format file JSON tidak valid.');
                           }
                         }
                       } catch {
-                        setImportStatus('❌ Gagal membaca file JSON. Pastikan format file benar.');
+                        setImportStatus('Gagal membaca file JSON. Pastikan format file benar.');
                       }
                     };
                     reader.readAsText(file);
@@ -764,9 +811,9 @@ export default function SettingsView({
                     onImportData(fetchedData);
                     setImportStatus(`Berhasil menarik TOTAL ${totalItems} data dari Firestore! (Penebusan: ${penebusanList.length}, DO: ${doList.length}, Penyaluran Kios: ${penyaluranList.length}, Kios: ${kiosks.length}, Pembayaran: ${payments.length}, Kas Angkutan: ${kasAngkutanList.length}, Kas Umum: ${kasUmumList.length}, Supplier: ${suppliers.length}, Driver: ${drivers.length}).`);
                   } else if (quotaExceededError) {
-                    setImportStatus(`⚠️ Gagal Impor: Kuota gratis pembacaan Firebase Firestore untuk Project "${projId}" telah habis (Error 429: Quota Exceeded / Resource Exhausted). Silakan gunakan file Import Backup JSON atau tunggu reset kuota harian dari Firebase.`);
+                    setImportStatus(`Gagal Impor: Kuota gratis pembacaan Firebase Firestore untuk Project "${projId}"telah habis (Error 429: Quota Exceeded / Resource Exhausted). Silakan gunakan file Import Backup JSON atau tunggu reset kuota harian dari Firebase.`);
                   } else if (authError) {
-                    setImportStatus(`⚠️ Gagal Impor: Firestore pada Project "${projId}" memerlukan otentikasi login / API Rules terkunci (Error 403 Forbidden). Silakan gunakan file Import Backup JSON.`);
+                    setImportStatus(`Gagal Impor: Firestore pada Project "${projId}"memerlukan otentikasi login / API Rules terkunci (Error 403 Forbidden). Silakan gunakan file Import Backup JSON.`);
                   } else {
                     setImportStatus(`Proses selesai. Tidak ada data yang ditemukan pada Project ID "${projId}".`);
                   }
@@ -789,7 +836,7 @@ export default function SettingsView({
 
           <div className="card" style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', marginBottom: '16px' }}>
             <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
-              🔑 Konfigurasi Kredensial Turso Database
+               Konfigurasi Kredensial Turso Database
             </h4>
             <div className="form-group" style={{ marginBottom: '10px' }}>
               <label className="form-label">TURSO DATABASE URL:</label>
@@ -823,7 +870,7 @@ export default function SettingsView({
             </div>
 
             {tursoSyncStatus && (
-              <div style={{ padding: '10px 14px', borderRadius: '4px', marginBottom: '14px', fontSize: '13px', fontWeight: 600, backgroundColor: tursoSyncStatus.includes('Gagal') || tursoSyncStatus.includes('❌') ? '#fef2f2' : '#dcfce7', color: tursoSyncStatus.includes('Gagal') || tursoSyncStatus.includes('❌') ? '#991b1b' : '#15803d', border: tursoSyncStatus.includes('Gagal') || tursoSyncStatus.includes('❌') ? '1px solid #fecaca' : '1px solid #bbf7d0' }}>
+              <div style={{ padding: '10px 14px', borderRadius: '4px', marginBottom: '14px', fontSize: '13px', fontWeight: 600, backgroundColor: tursoSyncStatus.includes('Gagal') || tursoSyncStatus.includes('') ? '#fef2f2' : '#dcfce7', color: tursoSyncStatus.includes('Gagal') || tursoSyncStatus.includes('') ? '#991b1b' : '#15803d', border: tursoSyncStatus.includes('Gagal') || tursoSyncStatus.includes('') ? '1px solid #fecaca' : '1px solid #bbf7d0' }}>
                 {tursoSyncStatus}
               </div>
             )}
@@ -854,11 +901,11 @@ export default function SettingsView({
                     const res = await syncDataToTurso(fullData, { tursoUrl: tursoDbUrl, tursoToken: tursoDbToken });
                     setTursoSyncStatus(`✅ ${res.message || 'Sinkronisasi ke Turso Cloud Berhasil!'}`);
                   } catch (err) {
-                    setTursoSyncStatus(`❌ Gagal Sync ke Turso: ${err.message}`);
+                    setTursoSyncStatus(`Gagal Sync ke Turso: ${err.message}`);
                   }
                 }}
               >
-                🚀 Push / Upload Data Ke Turso Cloud
+                 Push / Upload Data Ke Turso Cloud
               </button>
 
               <button
@@ -873,18 +920,18 @@ export default function SettingsView({
                       setTursoSyncStatus('✅ Berhasil menarik & memperbarui seluruh data dari Turso Cloud!');
                     }
                   } catch (err) {
-                    setTursoSyncStatus(`❌ Gagal Tarik Data dari Turso: ${err.message}`);
+                    setTursoSyncStatus(`Gagal Tarik Data dari Turso: ${err.message}`);
                   }
                 }}
               >
-                📥 Pull / Tarik Data Dari Turso Cloud
+                 Pull / Tarik Data Dari Turso Cloud
               </button>
             </div>
           </div>
 
           <div style={{ border: '1px solid #e2e8f0', borderRadius: '6px', padding: '16px', backgroundColor: '#ffffff' }}>
             <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>
-              ☁️ Panduan Hosting di Cloudflare Pages + GitHub:
+               Panduan Hosting di Cloudflare Pages + GitHub:
             </h4>
             <ol style={{ fontSize: '13px', color: '#334155', paddingLeft: '20px', lineHeight: '1.6' }}>
               <li><strong>Push Code ke GitHub:</strong> Upload repository project ini ke GitHub Anda.</li>

@@ -174,11 +174,11 @@ export default function DaftarProdukView({
                 onClick={() => onSyncData('Sinkronisasi Produk Pupuk')}
                 title="Sinkronkan data master pupuk dengan database Turso"
               >
-                🔄 Sinkronkan Data
+                 Sinkronkan Data
               </button>
             )}
             {onImportModuleData && (
-              <ImportModuleButton moduleName="fertilizers" onImport={onImportModuleData} label="📥 Import Produk" />
+              <ImportModuleButton moduleName="fertilizers"onImport={onImportModuleData} label="Import Produk" />
             )}
           </div>
         </div>

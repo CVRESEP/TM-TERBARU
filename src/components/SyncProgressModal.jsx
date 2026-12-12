@@ -7,16 +7,21 @@ export default function SyncProgressModal({
   stage = 'syncing', // 'syncing' | 'completed' | 'error'
   message = 'Sedang memperbarui status transaksi dan menyinkronkan ke Cloud Database...',
   details = null,
-  autoCloseDelay = 1800
+  autoCloseDelay = 800
 }) {
+  const onCloseRef = React.useRef(onClose);
+  React.useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   React.useEffect(() => {
     if (isOpen && stage === 'completed' && autoCloseDelay > 0) {
       const timer = setTimeout(() => {
-        if (onClose) onClose();
+        if (onCloseRef.current) onCloseRef.current();
       }, autoCloseDelay);
       return () => clearTimeout(timer);
     }
-  }, [isOpen, stage, autoCloseDelay, onClose]);
+  }, [isOpen, stage, autoCloseDelay]);
 
   if (!isOpen) return null;
 
@@ -57,7 +62,7 @@ export default function SyncProgressModal({
           borderBottom: '1px solid #334155'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '20px' }}>🔄</span>
+            <span style={{ fontSize: '20px' }}></span>
             <span style={{ fontWeight: 800, fontSize: '15px', color: '#f8fafc' }}>
               {title}
             </span>
@@ -93,12 +98,13 @@ export default function SyncProgressModal({
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '30px',
+                fontSize: '12px',
+                fontWeight: 800,
                 marginBottom: '16px',
                 border: '2px solid #bfdbfe',
                 animation: 'spinPulse 1.5s infinite linear'
               }}>
-                ☁️
+                SYNC
               </div>
               <h4 style={{ margin: '0 0 6px 0', fontSize: '17px', fontWeight: 800, color: '#0f172a' }}>
                 Menyinkronkan ke Database Cloud

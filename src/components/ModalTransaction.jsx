@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import ModalNotification from './ModalNotification';
 import SearchableSelect from './SearchableSelect';
+import DateInputDdmmyyyy, { getTodayDdmmyyyy, isoToDdmmyyyy, parseDdmmyyyyToIso } from './DateInputDdmmyyyy';
 import { formatCurrencyInput, parseCurrencyInput } from '../utils/currency';
 
 export default function ModalTransaction(props) {
@@ -27,11 +28,11 @@ function ModalTransactionContent({
       setBranch(defaultBranch);
     }
   }, [defaultBranch, isBranchLocked]);
-  const [date, setDate] = useState(editData?.date || new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => isoToDdmmyyyy(editData?.date) || getTodayDdmmyyyy());
   const [doNo, setDoNo] = useState(editData?.doNo || '');
   const [supplierId, setSupplierId] = useState(editData?.supplierId || suppliers[0]?.id || '');
   const [fertilizerId, setFertilizerId] = useState(editData?.fertilizerId || fertilizers[0]?.id || 'UREA');
-  const [qtyTon, setQtyTon] = useState(editData?.qtyTon || 10);
+  const [qtyTon, setQtyTon] = useState(editData?.qtyTon || 8);
   const [pricePerTon, setPricePerTon] = useState(editData?.pricePerTon || 2250000);
   const [notes, setNotes] = useState(editData?.notes || '');
 
@@ -60,7 +61,7 @@ function ModalTransactionContent({
 
   // Master data: Driver
   const [drName, setDrName] = useState(editData?.name || '');
-  const [drPlate, setDrPlate] = useState(editData?.vehiclePlate || '');
+  const [drPlate, setDrPlate] = useState(editData?.vehiclePlate || editData?.truckNumber || '');
   const [drPhone, setDrPhone] = useState(editData?.phone || '');
 
   const availablePenebusan = penebusanList.filter(p => p.branch === branch);
@@ -105,7 +106,8 @@ function ModalTransactionContent({
             .filter(d => (d.penebusanId === selectedPenebusan.id || (selectedPenebusan.doNo && d.doNo === selectedPenebusan.doNo)) && d.id !== editData?.id)
             .reduce((s, i) => s + Number(i.qtyTon || 0), 0);
           const sisa = Math.max(0, pQty - taken);
-          setQtyTon(sisa > 0 ? sisa : pQty);
+          const baseQuota = sisa > 0 ? sisa : pQty;
+          setQtyTon(Math.min(8, baseQuota));
         }
       }
     }
@@ -127,9 +129,20 @@ function ModalTransactionContent({
         const nextSeq = countExisting + 1;
         const seqStr = String(nextSeq).padStart(2, '0');
         setPenyaluranNo(`${targetDoNo}-${seqStr}`);
+
+        if (formType === 'penyaluran') {
+          const doQty = Number(selectedDO.qtyTon || selectedDO.qty || 0);
+          if (doQty > 0) {
+            const salurDariDO = penyaluranList
+              .filter(s => (s.doRefId === selectedDO.id || (selectedDO.doNo && s.doNo === selectedDO.doNo)) && s.id !== editData?.id)
+              .reduce((sum, i) => sum + Number(i.qtyTon || 0), 0);
+            const sisaStokDO = Math.max(0, Number((doQty - salurDariDO).toFixed(4)));
+            setQtyTon(Math.min(8, sisaStokDO));
+          }
+        }
       }
     }
-  }, [doRefId, editData, selectedDO, penyaluranList]);
+  }, [doRefId, editData, selectedDO, penyaluranList, formType]);
 
   // Default auto-select first available options if empty
   useEffect(() => {
@@ -236,119 +249,131 @@ function ModalTransactionContent({
     const selectedSup = suppliers.find(s => s.id === supplierId || s.name.toLowerCase() === String(supplierId).toLowerCase()) || (supplierId ? { id: supplierId, name: supplierId } : suppliers[0]);
     const selectedKios = kiosks.find(k => k.id === kiosId);
 
-    if (formType === 'penebusan') {
-      onSave('penebusan', {
-        id: editData?.id || `PNB-${Date.now()}`,
-        branch, date,
-        doNo,
-        supplierId,
-        supplierName: selectedSup?.name || '-',
-        fertilizerId,
-        fertilizerName: selectedFert?.name || '',
-        qtyTon: Number(qtyTon),
-        pricePerTon: Number(pricePerTon),
-        totalAmount: Number(qtyTon) * Number(pricePerTon),
-        status: editData?.status || 'Aktif', notes
-      }, Boolean(editData));
-    } else if (formType === 'do') {
-      if (!selectedPenebusan) {
+    if (formType === 'penebusan' || formType === 'do' || formType === 'penyaluran') {
+      const isoDate = parseDdmmyyyyToIso(date);
+      if (!isoDate) {
         setAlertConfig({
-          title: 'Peringatan Data',
+          title: 'Format Tanggal Tidak Valid',
           variant: 'warning',
-          message: 'Silakan pilih No. DO Penebusan terlebih dahulu!'
+          message: 'Format tanggal harus DD/MM/YYYY yang valid (contoh: 12/12/2026).'
         });
         return;
       }
 
-      const takenDo = doList
-        .filter(d => (d.penebusanId === selectedPenebusan.id || (selectedPenebusan.doNo && d.doNo === selectedPenebusan.doNo)) && d.id !== editData?.id)
-        .reduce((s, i) => s + Number(i.qtyTon || 0), 0);
-      const maxAllowedDo = Math.max(0, Number(selectedPenebusan.qtyTon || 0) - takenDo);
+      if (formType === 'penebusan') {
+        onSave('penebusan', {
+          id: editData?.id || `PNB-${Date.now()}`,
+          branch, date: isoDate,
+          doNo,
+          supplierId,
+          supplierName: selectedSup?.name || '-',
+          fertilizerId,
+          fertilizerName: selectedFert?.name || '',
+          qtyTon: Number(qtyTon),
+          pricePerTon: Number(pricePerTon),
+          totalAmount: Number(qtyTon) * Number(pricePerTon),
+          status: editData?.status || 'Aktif', notes
+        }, Boolean(editData));
+      } else if (formType === 'do') {
+        if (!selectedPenebusan) {
+          setAlertConfig({
+            title: 'Peringatan Data',
+            variant: 'warning',
+            message: 'Silakan pilih No. DO Penebusan terlebih dahulu!'
+          });
+          return;
+        }
 
-      if (Number(qtyTon) > maxAllowedDo + 0.0001) {
-        setAlertConfig({
-          title: 'Penolakan Transaksi (Batas Kuota DO)',
-          variant: 'danger',
-          message: `Jumlah Pengeluaran DO (${qtyTon} Ton) melebihi sisa kuota Penebusan No. DO "${selectedPenebusan.doNo}"!\n\n` +
-            `• Total Penebusan Awal: ${selectedPenebusan.qtyTon} Ton\n` +
-            `• Sudah Dikeluarkan ke Gudang: ${takenDo.toFixed(1)} Ton\n` +
-            `• Sisa Kuota Maksimal Boleh Dikeluarkan: ${maxAllowedDo.toFixed(1)} Ton\n\n` +
-            `Silakan sesuaikan tonase pengeluaran DO agar tidak melebihi ${maxAllowedDo.toFixed(1)} Ton.`
-        });
-        return;
+        const takenDo = doList
+          .filter(d => (d.penebusanId === selectedPenebusan.id || (selectedPenebusan.doNo && d.doNo === selectedPenebusan.doNo)) && d.id !== editData?.id)
+          .reduce((s, i) => s + Number(i.qtyTon || 0), 0);
+        const maxAllowedDo = Math.max(0, Number(selectedPenebusan.qtyTon || 0) - takenDo);
+
+        if (Number(qtyTon) > maxAllowedDo + 0.0001) {
+          setAlertConfig({
+            title: 'Penolakan Transaksi (Batas Kuota DO)',
+            variant: 'danger',
+            message: `Jumlah Pengeluaran DO (${qtyTon} Ton) melebihi sisa kuota Penebusan No. DO "${selectedPenebusan.doNo}"!\n\n` +
+              `• Total Penebusan Awal: ${selectedPenebusan.qtyTon} Ton\n` +
+              `• Sudah Dikeluarkan ke Gudang: ${takenDo.toFixed(1)} Ton\n` +
+              `• Sisa Kuota Maksimal Boleh Dikeluarkan: ${maxAllowedDo.toFixed(1)} Ton\n\n` +
+              `Silakan sesuaikan tonase pengeluaran DO agar tidak melebihi ${maxAllowedDo.toFixed(1)} Ton.`
+          });
+          return;
+        }
+
+        onSave('do', {
+          id: editData?.id || `DO-${Date.now()}`,
+          branch, date: isoDate,
+          doNo: selectedPenebusan?.doNo || doNo,
+          penebusanId,
+          fertilizerId: selectedPenebusan?.fertilizerId || fertilizerId,
+          fertilizerName: selectedPenebusan?.fertilizerName || selectedFert?.name || '',
+          qtyTon: Number(qtyTon),
+          driverName: '', vehiclePlate: '', targetWarehouse: `Gudang Utama ${branch}`,
+          status: editData?.status || 'Sampai di Gudang', notes
+        }, Boolean(editData));
+      } else if (formType === 'penyaluran') {
+        if (!selectedDO) {
+          setAlertConfig({
+            title: 'Peringatan Data',
+            variant: 'warning',
+            message: 'Silakan pilih No. DO yang tersedia!'
+          });
+          return;
+        }
+
+        if (!kiosId || !selectedKios) {
+          setAlertConfig({
+            title: 'Peringatan Data',
+            variant: 'warning',
+            message: 'Silakan ketik atau pilih Kios Tujuan terlebih dahulu!'
+          });
+          return;
+        }
+
+        const salurDariDO = penyaluranList
+          .filter(s => (s.doRefId === selectedDO.id || (selectedDO.doNo && s.doNo === selectedDO.doNo)) && s.id !== editData?.id)
+          .reduce((s, i) => s + Number(i.qtyTon || 0), 0);
+        const sisaStokDO = Math.max(0, Number(selectedDO.qtyTon || 0) - salurDariDO);
+
+        if (Number(qtyTon) > sisaStokDO + 0.0001) {
+          setAlertConfig({
+            title: 'Penolakan Transaksi (Batas Kuota Penyaluran)',
+            variant: 'danger',
+            message: `Jumlah Penyaluran ke Kios (${qtyTon} Ton) melebihi sisa stok kuota No. DO "${selectedDO.doNo}"!\n\n` +
+              `• Kuota Pengeluaran DO Gudang: ${selectedDO.qtyTon} Ton\n` +
+              `• Sudah Disalurkan ke Kios Lain: ${salurDariDO.toFixed(1)} Ton\n` +
+              `• Sisa Kuota Maksimal Boleh Disalurkan: ${sisaStokDO.toFixed(1)} Ton\n\n` +
+              `Silakan sesuaikan tonase penyaluran ini agar tidak melebihi ${sisaStokDO.toFixed(1)} Ton!`
+          });
+          return;
+        }
+
+        const totalAmt = Number(qtyTon) * Number(pricePerTon);
+        const paidDp = paymentStatus === 'Lunas' ? totalAmt : Number(dpAmount || 0);
+
+        onSave('penyaluran', {
+          id: editData?.id || `SLR-${Date.now()}`,
+          penyaluranNo: penyaluranNo || (selectedDO?.doNo ? `${selectedDO.doNo}-01` : ''),
+          nomorPenyaluran: penyaluranNo || (selectedDO?.doNo ? `${selectedDO.doNo}-01` : ''),
+          branch, date: isoDate,
+          doNo: selectedDO?.doNo || doNo,
+          doRefId,
+          kiosId: selectedKios?.id || '',
+          kiosName: selectedKios?.name || '-',
+          fertilizerId: selectedDO?.fertilizerId || fertilizerId,
+          fertilizerName: selectedDO?.fertilizerName || selectedFert?.name || '',
+          qtyTon: Number(qtyTon),
+          pricePerTon: Number(pricePerTon),
+          totalAmount: totalAmt,
+          dpAmount: paidDp,
+          diBayar: paidDp,
+          kurangBayar: Math.max(0, totalAmt - paidDp),
+          paymentStatus, driverName, vehiclePlate,
+          deliveryStatus: editData?.deliveryStatus || 'Tersalurkan', notes
+        }, Boolean(editData));
       }
-
-      onSave('do', {
-        id: editData?.id || `DO-${Date.now()}`,
-        branch, date,
-        doNo: selectedPenebusan?.doNo || doNo,
-        penebusanId,
-        fertilizerId: selectedPenebusan?.fertilizerId || fertilizerId,
-        fertilizerName: selectedPenebusan?.fertilizerName || selectedFert?.name || '',
-        qtyTon: Number(qtyTon),
-        driverName: '', vehiclePlate: '', targetWarehouse: `Gudang Utama ${branch}`,
-        status: editData?.status || 'Sampai di Gudang', notes
-      }, Boolean(editData));
-    } else if (formType === 'penyaluran') {
-      if (!selectedDO) {
-        setAlertConfig({
-          title: 'Peringatan Data',
-          variant: 'warning',
-          message: 'Silakan pilih No. DO yang tersedia!'
-        });
-        return;
-      }
-
-      if (!kiosId || !selectedKios) {
-        setAlertConfig({
-          title: 'Peringatan Data',
-          variant: 'warning',
-          message: 'Silakan ketik atau pilih Kios Tujuan terlebih dahulu!'
-        });
-        return;
-      }
-
-      const salurDariDO = penyaluranList
-        .filter(s => (s.doRefId === selectedDO.id || (selectedDO.doNo && s.doNo === selectedDO.doNo)) && s.id !== editData?.id)
-        .reduce((s, i) => s + Number(i.qtyTon || 0), 0);
-      const sisaStokDO = Math.max(0, Number(selectedDO.qtyTon || 0) - salurDariDO);
-
-      if (Number(qtyTon) > sisaStokDO + 0.0001) {
-        setAlertConfig({
-          title: 'Penolakan Transaksi (Batas Kuota Penyaluran)',
-          variant: 'danger',
-          message: `Jumlah Penyaluran ke Kios (${qtyTon} Ton) melebihi sisa stok kuota No. DO "${selectedDO.doNo}"!\n\n` +
-            `• Kuota Pengeluaran DO Gudang: ${selectedDO.qtyTon} Ton\n` +
-            `• Sudah Disalurkan ke Kios Lain: ${salurDariDO.toFixed(1)} Ton\n` +
-            `• Sisa Kuota Maksimal Boleh Disalurkan: ${sisaStokDO.toFixed(1)} Ton\n\n` +
-            `Silakan sesuaikan tonase penyaluran ini agar tidak melebihi ${sisaStokDO.toFixed(1)} Ton!`
-        });
-        return;
-      }
-
-      const totalAmt = Number(qtyTon) * Number(pricePerTon);
-      const paidDp = paymentStatus === 'Lunas' ? totalAmt : Number(dpAmount || 0);
-
-      onSave('penyaluran', {
-        id: editData?.id || `SLR-${Date.now()}`,
-        penyaluranNo: penyaluranNo || (selectedDO?.doNo ? `${selectedDO.doNo}-01` : ''),
-        nomorPenyaluran: penyaluranNo || (selectedDO?.doNo ? `${selectedDO.doNo}-01` : ''),
-        branch, date,
-        doNo: selectedDO?.doNo || doNo,
-        doRefId,
-        kiosId: selectedKios?.id || '',
-        kiosName: selectedKios?.name || '-',
-        fertilizerId: selectedDO?.fertilizerId || fertilizerId,
-        fertilizerName: selectedDO?.fertilizerName || selectedFert?.name || '',
-        qtyTon: Number(qtyTon),
-        pricePerTon: Number(pricePerTon),
-        totalAmount: totalAmt,
-        dpAmount: paidDp,
-        diBayar: paidDp,
-        kurangBayar: Math.max(0, totalAmt - paidDp),
-        paymentStatus, driverName, vehiclePlate,
-        deliveryStatus: editData?.deliveryStatus || 'Tersalurkan', notes
-      }, Boolean(editData));
     } else if (formType === 'kios') {
       onSave('kios', {
         id: editData?.id || `KS-${branch.toUpperCase()}-${Date.now().toString().slice(-4)}`,
@@ -363,7 +388,11 @@ function ModalTransactionContent({
     } else if (formType === 'driver') {
       onSave('driver', {
         id: editData?.id || `DRV-${Date.now().toString().slice(-4)}`,
-        name: drName, vehiclePlate: drPlate, phone: drPhone, branch
+        name: drName,
+        vehiclePlate: drPlate,
+        truckNumber: drPlate,
+        phone: drPhone,
+        branch
       }, Boolean(editData));
     }
     onClose();
@@ -411,7 +440,7 @@ function ModalTransactionContent({
             {formType === 'penebusan' && (<>
               <div className="form-group" style={{ border: '2px solid #15803d', borderRadius: '4px', padding: '10px', backgroundColor: '#f0fdf4' }}>
                 <label className="form-label" style={{ color: '#15803d', fontSize: '13px' }}>
-                  NOMOR DO (Kunci seluruh alur transaksi):
+                  NOMOR DO:
                 </label>
                 <input type="text" className="form-input" placeholder="cth: DO/TMB-MGT/2607/001" value={doNo} onChange={(e) => setDoNo(e.target.value)} required />
               </div>
@@ -419,7 +448,7 @@ function ModalTransactionContent({
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Tanggal Penebusan:</label>
-                  <input type="date" className="form-input" value={date} onChange={(e) => setDate(e.target.value)} required />
+                  <DateInputDdmmyyyy value={date} onChange={setDate} required />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Supplier / Produsen:</label>
@@ -446,7 +475,34 @@ function ModalTransactionContent({
                 </div>
                 <div className="form-group">
                   <label className="form-label">Jumlah Penebusan (Ton):</label>
-                  <input type="number" step="0.1" min="0.1" className="form-input" value={qtyTon} onChange={(e) => setQtyTon(e.target.value)} required />
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={() => setQtyTon(prev => Math.max(8, Number(prev || 0) - 8))}
+                      style={{ padding: '7px 10px', borderRadius: '4px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#334155', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                      title="Kurangi 8 Ton (1 Rit)"
+                    >
+                      -8
+                    </button>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      className="form-input"
+                      style={{ textAlign: 'center', fontWeight: 700 }}
+                      value={qtyTon}
+                      onChange={(e) => setQtyTon(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setQtyTon(prev => Number(prev || 0) + 8)}
+                      style={{ padding: '7px 10px', borderRadius: '4px', border: '1px solid #86efac', backgroundColor: '#f0fdf4', color: '#15803d', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                      title="Tambah 8 Ton (1 Rit)"
+                    >
+                      +8
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -462,16 +518,16 @@ function ModalTransactionContent({
                 />
               </div>
 
-              <div style={{ backgroundColor: '#f3f4f6', padding: '10px', borderRadius: '4px', display: 'flex', justifyContent: 'space-between' }}>
-                <span>Total Nominal Penebusan:</span>
-                <strong style={{ color: '#15803d' }}>Rp {(qtyTon * pricePerTon).toLocaleString('id-ID')}</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#dcfce7', border: '1px solid #86efac', borderRadius: '4px', padding: '10px 12px', color: '#14532d' }}>
+                <span style={{ fontWeight: 800, fontSize: '14px' }}>Total Nominal Penebusan:</span>
+                <strong style={{ fontSize: '16px', fontWeight: 900, color: '#15803d' }}>Rp {(Number(qtyTon || 0) * Number(pricePerTon || 0)).toLocaleString('id-ID')}</strong>
               </div>
             </>)}
 
             {/* ═══ PENGELUARAN DO ═══ */}
             {formType === 'do' && (<>
               <div className="form-group">
-                <label className="form-label">Pilih No. DO Penebusan (Kunci Transaksi):</label>
+                <label className="form-label">Pilih No. DO Penebusan:</label>
                 <SearchableSelect
                   value={penebusanId}
                   onChange={(e) => setPenebusanId(e.target.value)}
@@ -513,11 +569,52 @@ function ModalTransactionContent({
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Tanggal Pengeluaran DO:</label>
-                  <input type="date" className="form-input" value={date} onChange={(e) => setDate(e.target.value)} required />
+                  <DateInputDdmmyyyy value={date} onChange={setDate} required />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Qty Diambil (Ton):</label>
-                  <input type="number" step="0.1" min="0.1" className="form-input" value={qtyTon} onChange={(e) => setQtyTon(e.target.value)} required />
+                  {(() => {
+                    const takenDo = selectedPenebusan
+                      ? doList
+                          .filter(d => (d.penebusanId === selectedPenebusan.id || (selectedPenebusan.doNo && d.doNo === selectedPenebusan.doNo)) && d.id !== editData?.id)
+                          .reduce((s, i) => s + Number(i.qtyTon || 0), 0)
+                      : 0;
+                    const maxAllowedDo = selectedPenebusan ? Math.max(0, Number(selectedPenebusan.qtyTon || 0) - takenDo) : null;
+                    const minRit = maxAllowedDo !== null && maxAllowedDo > 0 ? Math.min(8, maxAllowedDo) : 8;
+                    return (
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          onClick={() => setQtyTon(prev => Math.max(minRit, Number(prev || 0) - 8))}
+                          style={{ padding: '7px 10px', borderRadius: '4px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#334155', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                          title="Kurangi 8 Ton (1 Rit)"
+                        >
+                          -8
+                        </button>
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="0.1"
+                          className="form-input"
+                          style={{ textAlign: 'center', fontWeight: 700 }}
+                          value={qtyTon}
+                          onChange={(e) => setQtyTon(e.target.value)}
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setQtyTon(prev => {
+                            const next = Number(prev || 0) + 8;
+                            return maxAllowedDo !== null && maxAllowedDo > 0 ? Math.min(maxAllowedDo, next) : next;
+                          })}
+                          style={{ padding: '7px 10px', borderRadius: '4px', border: '1px solid #86efac', backgroundColor: '#f0fdf4', color: '#15803d', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                          title="Tambah 8 Ton (1 Rit)"
+                        >
+                          +8
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </>)}
@@ -525,7 +622,7 @@ function ModalTransactionContent({
             {/* ═══ PENYALURAN KIOS ═══ */}
             {formType === 'penyaluran' && (<>
               <div className="form-group">
-                <label className="form-label">Pilih No. DO (Stok di Gudang — Kunci Transaksi):</label>
+                <label className="form-label">Pilih No. DO:</label>
                 <SearchableSelect
                   value={doRefId}
                   onChange={(e) => setDoRefId(e.target.value)}
@@ -583,7 +680,7 @@ function ModalTransactionContent({
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Tanggal Penyaluran:</label>
-                  <input type="date" className="form-input" value={date} onChange={(e) => setDate(e.target.value)} required />
+                  <DateInputDdmmyyyy value={date} onChange={setDate} required />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Kios Tujuan ({branch}):</label>
@@ -603,7 +700,45 @@ function ModalTransactionContent({
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Qty Salur (Ton):</label>
-                  <input type="number" step="0.1" min="0.1" className="form-input" value={qtyTon} onChange={(e) => setQtyTon(e.target.value)} required />
+                  {(() => {
+                    const maxSalurQty = selectedDO
+                      ? Math.max(
+                          0,
+                          Number(
+                            (
+                              Number(selectedDO.qtyTon || selectedDO.qty || 0) -
+                              penyaluranList
+                                .filter(s => (s.doRefId === selectedDO.id || (selectedDO.doNo && s.doNo === selectedDO.doNo)) && s.id !== editData?.id)
+                                .reduce((sum, i) => sum + Number(i.qtyTon || 0), 0)
+                            ).toFixed(4)
+                          )
+                        )
+                      : undefined;
+                    return (
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        max={maxSalurQty}
+                        className="form-input"
+                        value={qtyTon}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === '') {
+                            setQtyTon('');
+                            return;
+                          }
+                          const num = Number(raw);
+                          if (maxSalurQty !== undefined && !Number.isNaN(num) && num > maxSalurQty) {
+                            setQtyTon(maxSalurQty);
+                          } else {
+                            setQtyTon(raw);
+                          }
+                        }}
+                        required
+                      />
+                    );
+                  })()}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Harga HET / Ton (Rp):</label>
@@ -668,10 +803,10 @@ function ModalTransactionContent({
                 </div>
               )}
 
-              <div style={{ backgroundColor: '#f3f4f6', padding: '10px', borderRadius: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Total Tagihan HET:</span>
-                  <strong>Rp {totalTagihanCalculated.toLocaleString('id-ID')}</strong>
+              <div style={{ backgroundColor: '#f3f4f6', padding: '10px', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#dcfce7', border: '1px solid #86efac', borderRadius: '4px', padding: '8px 10px', color: '#14532d' }}>
+                  <span style={{ fontWeight: 800, fontSize: '14px' }}>Total Tagihan:</span>
+                  <strong style={{ fontSize: '16px', fontWeight: 900, color: '#15803d' }}>Rp {totalTagihanCalculated.toLocaleString('id-ID')}</strong>
                 </div>
                 {paymentStatus === 'Tempo' && (
                   <>

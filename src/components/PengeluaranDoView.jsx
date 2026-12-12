@@ -13,6 +13,7 @@ export default function PengeluaranDoView({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [detailModalItem, setDetailModalItem] = useState(null);
+  const [onlyReadyDo, setOnlyReadyDo] = useState(false);
   const [filterState, setFilterState] = useState({
     mode: 'all', dailyDate: '', startDate: '', endDate: '', month: '',
     year: new Date().getFullYear().toString()
@@ -24,30 +25,107 @@ export default function PengeluaranDoView({
                         (item.driverName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                         (item.fertilizerName || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchDate = matchesDateFilter(item.date, filterState);
-    return matchBranch && matchSearch && matchDate;
+    if (!matchBranch || !matchSearch || !matchDate) return false;
+    if (onlyReadyDo) {
+      const salurQty = (penyaluranList || [])
+        .filter(s => s.doRefId === item.id || (item.doNo && s.doNo === item.doNo))
+        .reduce((s, i) => s + Number(i.qtyTon || 0), 0);
+      return Number(item.qtyTon || 0) - salurQty > 0.0001;
+    }
+    return true;
   });
-  const { sorted, sortKey, sortDir, thProps } = useSortableTable(filtered, 'date', 'desc');
+  const summary = filtered.reduce(
+    (acc, item) => {
+      const qty = Number(item.qtyTon || 0);
+      const salurQty = (penyaluranList || [])
+        .filter(s => s.doRefId === item.id || (item.doNo && s.doNo === item.doNo))
+        .reduce((s, i) => s + Number(i.qtyTon || 0), 0);
+      acc.totalDoTon += qty;
+      acc.totalSudahSalur += salurQty;
+      acc.totalSisaSiapSalur += Math.max(0, qty - salurQty);
+      return acc;
+    },
+    { totalDoTon: 0, totalSudahSalur: 0, totalSisaSiapSalur: 0 }
+  );
+
+  const { sorted, sortKey, sortDir, sortConfigs, thProps } = useSortableTable(filtered, 'date', 'desc');
   const { currentPage, setCurrentPage, totalPages, paginatedData, itemsPerPage, setItemsPerPage } = usePagination(sorted, 10);
 
   return (
     <div>
-      <div className="page-header-box">
-        <div>
-          <h2 className="page-title">{settings.stage2Name || '2. Pengeluaran DO Gudang'}</h2>
-          <p className="page-desc">Pengambilan pupuk dari Gudang Supplier ke Gudang Distributor menggunakan <strong>Nomor DO</strong> yang sama dengan Penebusan.</p>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
-          {/* Main Action Button */}
-          <button 
-            className="btn-primary" 
-            style={{ padding: '10px 20px', fontSize: '15px', fontWeight: 'bold' }} 
-            onClick={() => onAddNew('do')}
+      <div className="page-header-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap' }}>
+        {/* Bagian Kiri: Ringkasan */}
+        <div style={{ flex: '1 1 420px', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px', alignItems: 'center', minWidth: 0 }}>
+          <div
+            className="summary-stat-item"
+            onClick={() => {
+              setOnlyReadyDo(false);
+              setSearchTerm('');
+              setCurrentPage(1);
+            }}
+            title="Klik untuk tampilkan semua Pengeluaran DO"
+            style={{ borderLeft: '4px solid #b45309', minWidth: 0 }}
           >
-            + Input Pengeluaran DO
-          </button>
+            <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Total Pengeluaran DO</div>
+            <div style={{ fontSize: '16px', fontWeight: 800, color: '#b45309', marginTop: '2px', whiteSpace: 'nowrap' }}>
+              {summary.totalDoTon.toFixed(1)} Ton
+            </div>
+            <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '1px' }}>{filtered.length} Data DO</div>
+          </div>
+          <div
+            className="summary-stat-item"
+            onClick={() => onNavigate && onNavigate('penyaluran_kios')}
+            title="Klik untuk buka halaman Penyaluran Kios"
+            style={{ borderLeft: '4px solid #0284c7', minWidth: 0 }}
+          >
+            <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Sudah Disalurkan</div>
+            <div style={{ fontSize: '16px', fontWeight: 800, color: '#0284c7', marginTop: '2px', whiteSpace: 'nowrap' }}>
+              {summary.totalSudahSalur.toFixed(1)} Ton
+            </div>
+            <div style={{ fontSize: '10.5px', color: '#0284c7', marginTop: '1px' }}>Lihat penyaluran →</div>
+          </div>
+          <div
+            className="summary-stat-item"
+            onClick={() => {
+              setOnlyReadyDo(prev => !prev);
+              setCurrentPage(1);
+            }}
+            title="Klik untuk saring DO yang masih memiliki sisa siap salur"
+            style={{
+              borderLeft: `4px solid ${summary.totalSisaSiapSalur > 0 ? '#15803d' : '#64748b'}`,
+              minWidth: 0,
+              backgroundColor: onlyReadyDo ? '#f0fdf4' : undefined,
+            }}
+          >
+            <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Sisa DO Siap Salur</div>
+            <div style={{ fontSize: '16px', fontWeight: 800, color: summary.totalSisaSiapSalur > 0 ? '#15803d' : '#64748b', marginTop: '2px', whiteSpace: 'nowrap' }}>
+              {summary.totalSisaSiapSalur.toFixed(1)} Ton
+            </div>
+            <div style={{ fontSize: '10.5px', color: onlyReadyDo ? '#15803d' : '#64748b', fontWeight: onlyReadyDo ? 700 : 400, marginTop: '1px' }}>
+              {onlyReadyDo ? 'Filter aktif (klik reset)' : 'Klik saring sisa > 0'}
+            </div>
+          </div>
+        </div>
 
-          {/* Secondary Buttons Row */}
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+        {/* Sekat Pemisah */}
+        <div style={{ width: '1px', backgroundColor: '#e2e8f0', alignSelf: 'stretch' }} />
+
+        {/* Bagian Kanan: Judul & Aksi */}
+        <div style={{ flex: '1.25 1 480px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0 }}>
+              <h2 className="page-title" style={{ margin: 0 }}>{settings.stage2Name || '2. Pengeluaran DO Gudang'}</h2>
+              <p className="page-desc" style={{ margin: '2px 0 0 0' }}>Pengambilan pupuk dari Gudang Supplier ke Gudang Distributor.</p>
+            </div>
+            <button 
+              className="btn-primary" 
+              style={{ padding: '8px 16px', fontSize: '13.5px', fontWeight: 'bold', whiteSpace: 'nowrap' }} 
+              onClick={() => onAddNew('do')}
+            >
+              + Input Pengeluaran DO
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {onNavigate && (
               <>
                 <button className="btn-secondary" onClick={() => onNavigate('penebusan')}>
@@ -69,11 +147,11 @@ export default function PengeluaranDoView({
                 onClick={() => onSyncData('Sinkronisasi Pengeluaran DO')}
                 title="Sinkronkan data pengeluaran DO dengan database Turso"
               >
-                🔄 Sinkronkan Data
+                Sinkronkan Data
               </button>
             )}
             {onImportModuleData && (
-              <ImportModuleButton moduleName="pengeluaran_do" onImport={onImportModuleData} label="📥 Import DO" />
+              <ImportModuleButton moduleName="pengeluaran_do" onImport={onImportModuleData} label="Import DO" />
             )}
           </div>
         </div>
@@ -86,7 +164,7 @@ export default function PengeluaranDoView({
         {selectedIds.length > 0 && (
           <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', padding: '10px 14px', borderRadius: '8px', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '13px', color: '#991b1b', fontWeight: 700 }}>
-              📌 <strong>{selectedIds.length}</strong> data DO dipilih
+               <strong>{selectedIds.length}</strong>data DO dipilih
             </span>
             <button 
               className="btn-danger" 
@@ -98,7 +176,7 @@ export default function PengeluaranDoView({
                 }
               }}
             >
-              🗑️ Hapus {selectedIds.length} Data Terpilih
+               Hapus {selectedIds.length} Data Terpilih
             </button>
           </div>
         )}
@@ -127,11 +205,11 @@ export default function PengeluaranDoView({
                   title="Pilih Semua di Halaman Ini"
                 />
               </th>
-              <th {...thProps('branch')} className="sortable-th text-center" style={{ width: '90px' }}>Cabang <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('date')} className="sortable-th text-center" style={{ width: '100px' }}>Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('fertilizerName')} className="sortable-th" >Jenis Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('qtyTon')} className="sortable-th text-right" >Qty DO (Ton) <SortIcon colKey="qtyTon" sortKey={sortKey} sortDir={sortDir} /></th>
+              <th {...thProps('branch')} className="sortable-th text-center" style={{ width: '90px' }}>Cabang <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('date')} className="sortable-th text-center" style={{ width: '100px' }}>Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('fertilizerName')} className="sortable-th" >Jenis Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('qtyTon')} className="sortable-th text-right" >Qty DO (Ton) <SortIcon colKey="qtyTon" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th className="text-right" >Sudah Disalurkan (Ton)</th>
               <th className="text-right" >Sisa DO Siap Salur (Ton)</th>
               <th className="text-center" >Aksi</th>

@@ -5,6 +5,8 @@ import { useSortableTable, SortIcon } from '../utils/useSortableTable';
 import { usePagination } from '../utils/usePagination';
 import TablePagination from './TablePagination';
 import ImportModuleButton from './ImportModuleButton';
+import ModalKasPdfPreview from './ModalKasPdfPreview';
+import { buildKasReportData } from '../utils/exportKasPdf';
 
 export default function KasUmumView({
   selectedBranch,
@@ -15,7 +17,8 @@ export default function KasUmumView({
   settings,
   onImportModuleData,
   onTransferKas,
-  onSyncData
+  onSyncData,
+  currentUser
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
@@ -27,6 +30,8 @@ export default function KasUmumView({
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [detailItem, setDetailItem] = useState(null);
+  const [pdfPreviewData, setPdfPreviewData] = useState(null);
 
   // Transfer Modal State
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
@@ -90,7 +95,7 @@ export default function KasUmumView({
     return matchBranch && matchSearch && matchDate;
   });
 
-  const { sorted, sortKey, sortDir, thProps } = useSortableTable(filtered, 'date', 'desc');
+  const { sorted, sortKey, sortDir, sortConfigs, thProps } = useSortableTable(filtered, 'date', 'desc');
   const { currentPage, setCurrentPage, totalPages, paginatedData, itemsPerPage, setItemsPerPage } = usePagination(sorted, 10);
 
   // Calculations — follow filtered items
@@ -147,12 +152,16 @@ export default function KasUmumView({
       date,
       type,
       category,
+      description: notes || category,
       amount: parsedAmt,
       recipient,
       notes
     };
 
     onAddKasUmum(payload, Boolean(editingItem));
+    if (!editingItem) {
+      setCurrentPage(1);
+    }
     setIsModalOpen(false);
   };
 
@@ -162,7 +171,7 @@ export default function KasUmumView({
     <div>
       <div className="page-header-box">
         <div>
-          <h2 className="page-title">🏦 Kas Umum Kantor</h2>
+          <h2 className="page-title">Kas Umum Kantor</h2>
           <p className="page-desc">Pencatatan kas masuk dan pengeluaran operasional umum kantor, gaji karyawan, listrik, ATK, & keperluan kantor lainnya.</p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
@@ -184,7 +193,7 @@ export default function KasUmumView({
                 onClick={handleOpenTransfer}
                 title="Transfer saldo dari Kas Umum ke Kas Angkutan"
               >
-                <span>⇄</span>
+                <span></span>
                 <span>Transfer ke Kas Angkutan</span>
               </button>
             )}
@@ -196,12 +205,29 @@ export default function KasUmumView({
                 onClick={() => onSyncData('Sinkronisasi Kas Umum')}
                 title="Sinkronkan data kas umum dengan database Turso"
               >
-                🔄 Sinkronkan Data
+                 Sinkronkan Data
               </button>
             )}
             {onImportModuleData && (
-              <ImportModuleButton moduleName="kas_umum" onImport={onImportModuleData} label="📥 Import Kas Umum" />
+              <ImportModuleButton moduleName="kas_umum"onImport={onImportModuleData} label="Import Kas Umum" />
             )}
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', fontWeight: 700 }}
+              onClick={() => setPdfPreviewData(buildKasReportData({
+                mode: 'kas_umum',
+                items: filtered,
+                selectedBranch,
+                filterState,
+                settings,
+                searchTerm,
+                currentUser
+              }))}
+              title="Export Laporan Keuangan Kas Umum ke PDF / Cetak"
+            >
+               Export PDF Laporan
+            </button>
           </div>
         </div>
       </div>
@@ -231,7 +257,7 @@ export default function KasUmumView({
         {selectedIds.length > 0 && (
           <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', padding: '10px 14px', borderRadius: '8px', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '13px', color: '#991b1b', fontWeight: 700 }}>
-              📌 <strong>{selectedIds.length}</strong> data kas umum dipilih
+               <strong>{selectedIds.length}</strong>data kas umum dipilih
             </span>
             <button 
               className="btn-danger" 
@@ -246,7 +272,7 @@ export default function KasUmumView({
                 }
               }}
             >
-              🗑️ Hapus {selectedIds.length} Data Terpilih
+               Hapus {selectedIds.length} Data Terpilih
             </button>
           </div>
         )}
@@ -282,12 +308,12 @@ export default function KasUmumView({
                 />
               </th>
               <th style={{ width: '45px' }} className="text-center">NO</th>
-              <th {...thProps('branch')} className="sortable-th text-center">Cabang <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('date')} className="sortable-th text-center">Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('category')} className="sortable-th">Kategori <SortIcon colKey="category" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('type')} className="sortable-th text-center">Tipe Kas <SortIcon colKey="type" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('recipient')} className="sortable-th">Penerima / Sumber <SortIcon colKey="recipient" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th {...thProps('amount')} className="sortable-th text-right">Nominal (Rp) <SortIcon colKey="amount" sortKey={sortKey} sortDir={sortDir} /></th>
+              <th {...thProps('branch')} className="sortable-th text-center">Cabang <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('date')} className="sortable-th text-center">Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('category')} className="sortable-th">Kategori <SortIcon colKey="category" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('type')} className="sortable-th text-center">Tipe Kas <SortIcon colKey="type" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('recipient')} className="sortable-th">Penerima / Sumber <SortIcon colKey="recipient" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('amount')} className="sortable-th text-right">Nominal (Rp) <SortIcon colKey="amount" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th>Keterangan / Catatan</th>
               <th className="text-center">Aksi</th>
             </tr>
@@ -297,7 +323,7 @@ export default function KasUmumView({
               <tr 
                 key={item.id} 
                 style={{ backgroundColor: selectedIds.includes(item.id) ? '#fef2f2' : undefined, cursor: 'pointer' }}
-                onClick={() => handleOpenModal(item)}
+                onClick={() => setDetailItem(item)}
                 className="table-row-hover"
               >
                 <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
@@ -467,12 +493,92 @@ export default function KasUmumView({
         </div>
       )}
 
+      {/* DETAIL MODAL */}
+      {detailItem && (
+        <div className="modal-overlay" style={{ zIndex: 1100 }} onClick={() => setDetailItem(null)}>
+          <div className="modal-content" style={{ maxWidth: '540px', padding: 0, borderRadius: '8px', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              padding: '14px 20px', borderBottom: '1px solid #e5e7eb',
+              backgroundColor: detailItem.type === 'Pemasukan' ? '#15803d' : '#b91c1c', color: '#ffffff'
+            }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, textTransform: 'uppercase' }}>
+                  RINCIAN DETAIL KAS UMUM
+                </h3>
+                <div style={{ fontSize: '12px', opacity: 0.9, marginTop: '2px', fontFamily: 'monospace' }}>
+                  ID: <strong>{detailItem.id || '-'}</strong> | {formatDateDisplay(detailItem.date)}
+                </div>
+              </div>
+              <button
+                onClick={() => setDetailItem(null)}
+                style={{ background: 'none', border: 'none', fontSize: '22px', cursor: 'pointer', color: '#ffffff', fontWeight: 800 }}
+              >
+                &times;
+              </button>
+            </div>
+            <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px', backgroundColor: '#ffffff' }}>
+              <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '12px 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '13px' }}>
+                <div><strong>Cabang:</strong> <span className={`badge ${detailItem.branch === 'Magetan' ? 'badge-branch-magetan' : 'badge-branch-sragen'}`}>{detailItem.branch}</span></div>
+                <div><strong>Tanggal:</strong> <span>{formatDateDisplay(detailItem.date)}</span></div>
+                <div>
+                  <strong>Jenis:</strong>{' '}
+                  <span className={`badge ${detailItem.type === 'Pemasukan' ? 'badge-success' : 'badge-danger'}`}>
+                    {detailItem.type === 'Pemasukan' ? 'Pemasukan' : 'Pengeluaran'}
+                  </span>
+                </div>
+                <div><strong>Kategori:</strong> <span>{detailItem.category || '-'}</span></div>
+                <div style={{ gridColumn: '1 / -1' }}><strong>Penerima / Pihak Terkait:</strong> <span>{detailItem.recipient || detailItem.penerima || '-'}</span></div>
+              </div>
+
+              <div style={{
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                backgroundColor: detailItem.type === 'Pemasukan' ? '#dcfce7' : '#fef2f2',
+                border: `1px solid ${detailItem.type === 'Pemasukan' ? '#86efac' : '#fecaca'}`,
+                borderRadius: '6px', padding: '12px 16px'
+              }}>
+                <span style={{ fontWeight: 700, fontSize: '14px', color: detailItem.type === 'Pemasukan' ? '#14532d' : '#7f1d1d' }}>
+                  Nominal {detailItem.type === 'Pemasukan' ? 'Pemasukan' : 'Pengeluaran'}:
+                </span>
+                <strong style={{ fontSize: '18px', fontWeight: 900, color: detailItem.type === 'Pemasukan' ? '#15803d' : '#dc2626' }}>
+                  {formatRp(getItemAmount(detailItem))}
+                </strong>
+              </div>
+
+              <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '12px 16px', fontSize: '13px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>
+                  Uraian / Keterangan
+                </div>
+                <div style={{ color: '#0f172a', whiteSpace: 'pre-wrap' }}>
+                  {detailItem.uraian || detailItem.notes || detailItem.description || detailItem.catatan || '-'}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    const target = detailItem;
+                    setDetailItem(null);
+                    handleOpenModal(target);
+                  }}
+                >
+                  Edit Transaksi
+                </button>
+                <button type="button" className="btn-primary" onClick={() => setDetailItem(null)}>Tutup</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* POP UP FORM TRANSFER KAS UMUM -> KAS ANGKUTAN */}
       {isTransferModalOpen && (
         <div className="modal-overlay" style={{ zIndex: 9999 }} onClick={() => setIsTransferModalOpen(false)}>
           <div className="modal-content" style={{ maxWidth: '480px', borderRadius: '16px', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header" style={{ backgroundColor: '#1e3a8a', color: '#fff' }}>
-              <div>⇄ Transfer Kas: Kas Umum → Kas Angkutan</div>
+              <div>Transfer Kas: Kas Umum → Kas Angkutan</div>
               <button className="btn-secondary" onClick={() => setIsTransferModalOpen(false)} style={{ color: '#fff' }}>Tutup</button>
             </div>
             <form onSubmit={handleSubmitTransfer}>
@@ -532,12 +638,13 @@ export default function KasUmumView({
 
               <div className="modal-footer" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', padding: '14px 20px', borderTop: '1px solid #e2e8f0' }}>
                 <button type="button" className="btn-secondary" onClick={() => setIsTransferModalOpen(false)}>Batal</button>
-                <button type="submit" className="btn-primary" style={{ backgroundColor: '#2563eb' }}>Kirim Transfer Saldo ⇄</button>
+                <button type="submit"className="btn-primary"style={{ backgroundColor: '#2563eb' }}>Kirim Transfer Saldo </button>
               </div>
             </form>
           </div>
         </div>
       )}
+      <ModalKasPdfPreview reportData={pdfPreviewData} onClose={() => setPdfPreviewData(null)} />
     </div>
   );
 }

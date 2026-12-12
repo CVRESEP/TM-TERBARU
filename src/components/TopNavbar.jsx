@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { resolveBranchCompanyName } from '../utils/companySettings';
 
 const ROLE_LABELS = {
   developer: { label: 'Developer', color: '#0369a1', bg: '#e0f2fe' },
@@ -19,6 +20,7 @@ export default function TopNavbar({
   onLogout,
   tursoSyncState,
   onManualSync,
+  onOpenProfile,
 }) {
 
   const branch1 = settings.branch1Name || 'Magetan';
@@ -32,18 +34,37 @@ export default function TopNavbar({
     if (!isAdminLocked) setSelectedBranch(branch);
   };
 
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   const roleInfo = currentUser ? ROLE_LABELS[currentUser.role] : null;
+  const timeStr = now.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+  const dateStr = now.toLocaleDateString('id-ID', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 
   return (
     <header className="app-header">
       {/* Top Bar */}
-      <div className="top-bar">
-        <div className="brand-area">
-          <h1>{settings.companyName || 'UD TANI MAKMUR BARU'}</h1>
+      <div className="top-bar" style={{ gap: '16px', flexWrap: 'wrap' }}>
+        <div className="brand-area" style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <h1>{resolveBranchCompanyName(settings, selectedBranch, 'UD TANI MAKMUR BARU')}</h1>
           <p>{settings.appSubtitle || 'Sistem Informasi Distribusi Pupuk Bersubsidi'}</p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {/* Realtime Turso Cloud Indicator */}
           {tursoSyncState && (
             <button
@@ -83,7 +104,6 @@ export default function TopNavbar({
               <span>
                 {tursoSyncState?.status === 'syncing' ? 'Sinkron...' : tursoSyncState?.status === 'error' ? 'Turso Offline' : 'Turso Realtime'}
               </span>
-              <span style={{ opacity: 0.8, fontSize: '11px' }}>⟳</span>
             </button>
           )}
           {/* Branch Switcher — disabled for admin */}
@@ -113,23 +133,51 @@ export default function TopNavbar({
             </button>
           </div>
 
-          {/* New Transaction Button */}
-          <button className="btn-new-trx" onClick={onOpenNewTransaction}>
-            + Transaksi Baru
-          </button>
+          {/* Live Clock */}
+          <div
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              border: '1px solid rgba(255, 255, 255, 0.22)',
+              borderRadius: '4px',
+              padding: '4px 10px',
+              textAlign: 'right',
+              lineHeight: 1.25,
+            }}
+          >
+            <div style={{ fontSize: '13px', fontWeight: 800, color: '#ffffff', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.4px' }}>
+              {timeStr}
+            </div>
+            <div style={{ fontSize: '10px', color: '#bbf7d0', fontWeight: 600 }}>
+              {dateStr}
+            </div>
+          </div>
 
           {/* User Badge & Logout */}
           {currentUser && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div style={{
-                backgroundColor: '#1a4d2e',
-                border: '1px solid #22c55e',
-                borderRadius: '4px',
-                padding: '4px 10px',
-                textAlign: 'right',
-              }}>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#ffffff' }}>{currentUser.name}</div>
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                title="Klik untuk lihat dan lengkapi informasi akun"
+                style={{
+                  backgroundColor: '#1a4d2e',
+                  border: '1px solid #22c55e',
+                  borderRadius: '4px',
+                  padding: '4px 10px',
+                  textAlign: 'right',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.16s ease, transform 0.14s ease',
+                }}
+              >
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#ffffff' }}>
+                  {settings?.userProfiles?.[currentUser.id || currentUser.username]?.name || currentUser.name}
+                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end' }}>
+                  {settings?.userProfiles?.[currentUser.id || currentUser.username]?.jabatan && (
+                    <span style={{ fontSize: '10px', color: '#dcfce7', fontWeight: 600 }}>
+                      {settings.userProfiles[currentUser.id || currentUser.username].jabatan} •
+                    </span>
+                  )}
                   <span style={{
                     backgroundColor: roleInfo?.bg, color: roleInfo?.color,
                     padding: '1px 5px', borderRadius: '2px',
@@ -143,7 +191,7 @@ export default function TopNavbar({
                     </span>
                   )}
                 </div>
-              </div>
+              </button>
               <button
                 onClick={onLogout}
                 style={{

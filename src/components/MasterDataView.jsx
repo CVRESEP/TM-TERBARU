@@ -46,7 +46,7 @@ export default function MasterDataView({
   const filteredDrivers = drivers.filter(d => {
     const matchBranch = selectedBranch === 'ALL' || d.branch === selectedBranch;
     const matchSearch = (d.name || '').toLowerCase().includes(searchDriver.toLowerCase()) ||
-                        (d.vehiclePlate || '').toLowerCase().includes(searchDriver.toLowerCase());
+                        (d.vehiclePlate || d.truckNumber || '').toLowerCase().includes(searchDriver.toLowerCase());
     return matchBranch && matchSearch;
   });
 
@@ -75,14 +75,14 @@ export default function MasterDataView({
                 onClick={() => onSyncData('Sinkronisasi Data Master')}
                 title="Sinkronkan data kios, supir, dan supplier dengan database Turso"
               >
-                🔄 Sinkronkan Data
+                 Sinkronkan Data
               </button>
             )}
             {onImportModuleData && (
               <ImportModuleButton 
                 moduleName={activeSection === 'kios' ? 'kiosks' : activeSection === 'driver' ? 'drivers' : 'suppliers'} 
                 onImport={onImportModuleData} 
-                label={activeSection === 'kios' ? '📥 Import Kios' : activeSection === 'driver' ? '📥 Import Supir' : '📥 Import Supplier'} 
+                label={activeSection === 'kios' ? 'Import Kios' : activeSection === 'driver' ? 'Import Supir' : 'Import Supplier'} 
               />
             )}
           </div>
@@ -117,7 +117,7 @@ export default function MasterDataView({
           {selectedKiosIds.length > 0 && (
             <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', padding: '10px 14px', borderRadius: '8px', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '13px', color: '#991b1b', fontWeight: 700 }}>
-                📌 <strong>{selectedKiosIds.length}</strong> data kios dipilih
+                 <strong>{selectedKiosIds.length}</strong>data kios dipilih
               </span>
               <button 
                 className="btn-danger" 
@@ -129,7 +129,7 @@ export default function MasterDataView({
                   }
                 }}
               >
-                🗑️ Hapus {selectedKiosIds.length} Kios Terpilih
+                 Hapus {selectedKiosIds.length} Kios Terpilih
               </button>
             </div>
           )}
@@ -245,7 +245,7 @@ export default function MasterDataView({
           {selectedDriverIds.length > 0 && (
             <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', padding: '10px 14px', borderRadius: '8px', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '13px', color: '#991b1b', fontWeight: 700 }}>
-                📌 <strong>{selectedDriverIds.length}</strong> data supir dipilih
+                 <strong>{selectedDriverIds.length}</strong>data supir dipilih
               </span>
               <button 
                 className="btn-danger" 
@@ -257,7 +257,7 @@ export default function MasterDataView({
                   }
                 }}
               >
-                🗑️ Hapus {selectedDriverIds.length} Supir Terpilih
+                 Hapus {selectedDriverIds.length} Supir Terpilih
               </button>
             </div>
           )}
@@ -316,7 +316,7 @@ export default function MasterDataView({
                   </td>
                   <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{d.id}</td>
                   <td style={{ fontWeight: 700 }}>{d.name}</td>
-                  <td><span className="badge badge-info">{d.vehiclePlate}</span></td>
+                  <td><span className="badge badge-info">{d.vehiclePlate || d.truckNumber || '-'}</span></td>
                   <td>
                     <span className={`badge ${d.branch === 'Magetan' ? 'badge-branch-magetan' : 'badge-branch-sragen'}`}>
                       {d.branch}
@@ -349,7 +349,7 @@ export default function MasterDataView({
           {selectedSupplierIds.length > 0 && (
             <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fca5a5', padding: '10px 14px', borderRadius: '8px', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '13px', color: '#991b1b', fontWeight: 700 }}>
-                📌 <strong>{selectedSupplierIds.length}</strong> data supplier dipilih
+                 <strong>{selectedSupplierIds.length}</strong>data supplier dipilih
               </span>
               <button 
                 className="btn-danger" 
@@ -361,7 +361,7 @@ export default function MasterDataView({
                   }
                 }}
               >
-                🗑️ Hapus {selectedSupplierIds.length} Supplier Terpilih
+                 Hapus {selectedSupplierIds.length} Supplier Terpilih
               </button>
             </div>
           )}

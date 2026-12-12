@@ -1,17 +1,17 @@
 import React, { useState, useEffect } from 'react';
 
 const MODULE_TITLES = {
-  penebusan: { name: 'Penebusan Pupuk', icon: '🛒', table: 'penebusan' },
-  pengeluaran_do: { name: 'Pengeluaran DO', icon: '📦', table: 'do_expenses' },
-  penyaluran_kios: { name: 'Penyaluran Kios', icon: '🏪', table: 'penyaluran' },
-  payments: { name: 'Pembayaran Kios', icon: '💵', table: 'payments' },
-  deposits: { name: 'Deposit Kios', icon: '💰', table: 'deposits' },
-  kas_angkutan: { name: 'Kas Angkutan', icon: '🚛', table: 'kas_angkutan' },
-  kas_umum: { name: 'Kas Umum Kantor', icon: '🏦', table: 'kas_umum' },
-  fertilizers: { name: 'Daftar Produk & Harga', icon: '🌱', table: 'fertilizers' },
-  kiosks: { name: 'Data Master Kios', icon: '🏬', table: 'kiosks' },
-  suppliers: { name: 'Data Supplier', icon: '🏭', table: 'suppliers' },
-  drivers: { name: 'Data Supir & Armada', icon: '🚚', table: 'drivers' }
+  penebusan: { name: 'Penebusan Pupuk', icon: '', table: 'penebusan' },
+  pengeluaran_do: { name: 'Pengeluaran DO', icon: '', table: 'do_expenses' },
+  penyaluran_kios: { name: 'Penyaluran Kios', icon: '', table: 'penyaluran' },
+  payments: { name: 'Pembayaran Kios', icon: '', table: 'payments' },
+  deposits: { name: 'Deposit Kios', icon: '', table: 'deposits' },
+  kas_angkutan: { name: 'Kas Angkutan', icon: '', table: 'kas_angkutan' },
+  kas_umum: { name: 'Kas Umum Kantor', icon: '', table: 'kas_umum' },
+  fertilizers: { name: 'Daftar Produk & Harga', icon: '', table: 'fertilizers' },
+  kiosks: { name: 'Data Master Kios', icon: '', table: 'kiosks' },
+  suppliers: { name: 'Data Supplier', icon: '', table: 'suppliers' },
+  drivers: { name: 'Data Supir & Armada', icon: '', table: 'drivers' }
 };
 
 export default function ImportProgressModal({
@@ -47,7 +47,7 @@ export default function ImportProgressModal({
 
   if (!isOpen) return null;
 
-  const modInfo = MODULE_TITLES[moduleName] || { name: moduleName, icon: '📥', table: moduleName };
+  const modInfo = MODULE_TITLES[moduleName] || { name: moduleName, icon: '', table: moduleName };
 
   return (
     <div style={{
@@ -242,7 +242,7 @@ export default function ImportProgressModal({
                   }}
                 >
                   <span>Mulai Upload ke Turso</span>
-                  <span>🚀</span>
+                  <span></span>
                 </button>
               </div>
             </div>
@@ -292,7 +292,7 @@ export default function ImportProgressModal({
                     fontWeight: 800,
                     fontSize: '14px'
                   }}>
-                    {percent >= 25 ? '✓' : '⚙️'}
+                    {percent >= 25 ? '✓' : ''}
                   </div>
                   <span style={{ fontSize: '11px', fontWeight: 600, color: percent >= 20 ? '#16a34a' : '#2563eb' }}>Normalisasi</span>
                 </div>
@@ -313,7 +313,7 @@ export default function ImportProgressModal({
                     fontSize: '14px',
                     boxShadow: '0 0 12px rgba(37, 99, 235, 0.5)'
                   }}>
-                    {percent >= 95 ? '✓' : '☁️'}
+                    {percent >= 95 ? '✓' : ''}
                   </div>
                   <span style={{ fontSize: '11px', fontWeight: 600, color: '#2563eb' }}>Upload Turso</span>
                 </div>
@@ -333,7 +333,7 @@ export default function ImportProgressModal({
                     fontWeight: 800,
                     fontSize: '14px'
                   }}>
-                    🔄
+                    
                   </div>
                   <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b' }}>Realtime</span>
                 </div>
