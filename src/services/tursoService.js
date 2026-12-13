@@ -26,12 +26,24 @@ function getDirectConfig(config = {}) {
   return { dbUrl, dbToken };
 }
 
-function getLocalStorageDirectConfig() {
-  if (typeof localStorage === 'undefined') return { dbUrl: '', dbToken: '' };
-  const rawUrl = String(localStorage.getItem('TURSO_DATABASE_URL') || '').trim();
-  const dbUrl = isValidTursoUrl(rawUrl) ? formatTursoUrl(rawUrl) : '';
-  const dbToken = String(localStorage.getItem('TURSO_AUTH_TOKEN') || '').trim();
-  return { dbUrl, dbToken };
+async function fetchApiJson(url, options = {}) {
+  const res = await fetch(url, { credentials: 'include', ...options });
+  const data = await parseJsonSafe(res);
+  if (!data) {
+    const err = new Error(
+      res.status >= 500
+        ? `Server Cloudflare (${url}) mengalami error (HTTP ${res.status}). Silakan coba lagi.`
+        : `Endpoint Cloudflare (${url}) tidak mengembalikan JSON (HTTP ${res.status}).`
+    );
+    err.status = res.status;
+    throw err;
+  }
+  if (!res.ok || !data.success) {
+    const err = new Error(data.message || `Gagal memproses ${url} (HTTP ${res.status}).`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
 }
 
 async function parseJsonSafe(res) {
@@ -111,27 +123,11 @@ export async function deleteFromTurso(deletions = [], config = {}) {
 
   let { dbUrl, dbToken } = getDirectConfig(config);
   if (!config.tursoUrl && !dbUrl) {
-    const res = await fetch('/api/delete', {
+    return fetchApiJson('/api/delete', {
       method: 'POST',
-      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deletions: validDeletions }),
     });
-    const data = await parseJsonSafe(res);
-    if (data) {
-      if (!res.ok || !data.success) {
-        const err = new Error(data.message || 'Gagal menghapus data di server.');
-        err.status = res.status;
-        throw err;
-      }
-      return data;
-    }
-    const localCfg = getLocalStorageDirectConfig();
-    if (!localCfg.dbUrl) {
-      throw new Error('Backend /api/delete belum tersedia. Untuk mode lokal, isi TURSO DATABASE URL & TOKEN di Pengaturan.');
-    }
-    dbUrl = localCfg.dbUrl;
-    dbToken = localCfg.dbToken;
   }
 
   const client = createClient({ url: dbUrl, authToken: dbToken || undefined });
@@ -152,40 +148,62 @@ export async function deleteFromTurso(deletions = [], config = {}) {
 export async function syncDataToTurso(fullData, config = {}, changedTables = null) {
   let { dbUrl, dbToken } = getDirectConfig(config);
 
-  // Gunakan Cloudflare Worker (/api/sync) kecuali user secara eksplisit mengisi kredensial lokal
+  // Full Cloudflare Worker (/api/sync & /api/sync-partial)
   if (!config.tursoUrl && !dbUrl) {
-    let payloadToSend = fullData;
-    if (Array.isArray(changedTables) && changedTables.length > 0 && fullData) {
-      payloadToSend = {};
-      for (const tbl of changedTables) {
-        const key = TABLE_TO_PAYLOAD_KEY[tbl];
-        if (key && fullData[key] !== undefined) {
-          payloadToSend[key] = fullData[key];
-        }
+    const targetTables =
+      Array.isArray(changedTables) && changedTables.length > 0
+        ? changedTables
+        : Object.keys(TABLE_TO_PAYLOAD_KEY);
+
+    const smallTables = [];
+    const smallPayload = {};
+    const largeTables = [];
+
+    for (const tbl of targetTables) {
+      const key = TABLE_TO_PAYLOAD_KEY[tbl];
+      if (!key || fullData?.[key] === undefined) continue;
+      const val = fullData[key];
+      const canPartial =
+        Array.isArray(val) &&
+        val.length > 300 &&
+        tbl !== 'users' &&
+        tbl !== 'activity_logs' &&
+        tbl !== 'settings';
+      if (canPartial) {
+        largeTables.push({ tableName: tbl, items: val });
+      } else {
+        smallTables.push(tbl);
+        smallPayload[key] = val;
       }
     }
 
-    const res = await fetch('/api/sync', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullData: payloadToSend, changedTables }),
-    });
-    const data = await parseJsonSafe(res);
-    if (data) {
-      if (!res.ok || !data.success) {
-        const err = new Error(data.message || 'Gagal menyinkronkan data ke server.');
-        err.status = res.status;
-        throw err;
+    if (smallTables.length > 0) {
+      await fetchApiJson('/api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullData: smallPayload,
+          changedTables: smallTables,
+        }),
+      });
+    }
+
+    for (const entry of largeTables) {
+      for (let i = 0; i < entry.items.length; i += 250) {
+        const chunk = entry.items.slice(i, i + 250);
+        await fetchApiJson('/api/sync-partial', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tableName: entry.tableName,
+            items: chunk,
+            mode: 'append',
+          }),
+        });
       }
-      return data;
     }
-    const localCfg = getLocalStorageDirectConfig();
-    if (!localCfg.dbUrl) {
-      throw new Error('Backend /api/sync belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
-    }
-    dbUrl = localCfg.dbUrl;
-    dbToken = localCfg.dbToken;
+
+    return { success: true, mode: 'worker', message: 'Data berhasil disinkronkan via Cloudflare ke Turso!' };
   }
 
   if (!dbUrl) {
@@ -337,35 +355,43 @@ export async function syncPartialDataToTurso(tableName, items, mode = 'append', 
       });
     }
 
-    const res = await fetch('/api/sync-partial', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tableName, items, mode }),
-    });
-    const data = await parseJsonSafe(res);
-    if (data) {
-      if (!res.ok || !data.success) {
-        const err = new Error(data.message || `Gagal import ke tabel ${tableName}.`);
-        err.status = res.status;
-        throw err;
-      }
+    // Full Cloudflare Worker (/api/sync-partial) dalam potongan kecil agar aman dari batas CPU Cloudflare
+    const CHUNK_SIZE = 250;
+    const total = items.length;
+    if (total === 0 && mode === 'replace') {
+      return fetchApiJson('/api/sync-partial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tableName, items: [], mode: 'replace' }),
+      });
+    }
+    for (let i = 0; i < total; i += CHUNK_SIZE) {
+      const chunk = items.slice(i, i + CHUNK_SIZE);
+      const chunkMode = i === 0 ? mode : 'append';
       if (onProgress) {
+        const pct = Math.min(92, Math.round(15 + ((i + chunk.length) / Math.max(1, total)) * 75));
         onProgress({
-          stage: 'syncing',
-          percent: 95,
-          message: 'Menyinkronkan data ke tampilan realtime aplikasi...',
-          batchInfo: `Menyelesaikan ${items.length} baris`,
+          stage: 'inserting',
+          percent: pct,
+          message: `Mengirim data ${tableName} ke Cloudflare & Turso...`,
+          batchInfo: `${Math.min(i + chunk.length, total)} / ${total} baris`,
         });
       }
-      return data;
+      await fetchApiJson('/api/sync-partial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tableName, items: chunk, mode: chunkMode }),
+      });
     }
-    const localCfg = getLocalStorageDirectConfig();
-    if (!localCfg.dbUrl) {
-      throw new Error('Backend /api/sync-partial belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
+    if (onProgress) {
+      onProgress({
+        stage: 'syncing',
+        percent: 98,
+        message: 'Menyinkronkan data ke tampilan realtime aplikasi...',
+        batchInfo: `Menyelesaikan ${total} baris`,
+      });
     }
-    dbUrl = localCfg.dbUrl;
-    dbToken = localCfg.dbToken;
+    return { success: true, mode: 'worker', message: `Berhasil import ${total} baris data ke tabel ${tableName} Turso.` };
   }
 
   if (!dbUrl) throw new Error('TURSO_DATABASE_URL belum dikonfigurasi.');
@@ -501,32 +527,67 @@ export async function syncPartialDataToTurso(tableName, items, mode = 'append', 
 export async function fetchDataFromTurso(config = {}) {
   let { dbUrl, dbToken } = getDirectConfig(config);
 
-  // Gunakan Cloudflare Worker (/api/data) jika tidak ada override lokal
+  // Full Cloudflare Worker (/api/data?group=...) terpecah per grup & halaman (maks 500 baris/request)
+  // agar setiap eksekusi Cloudflare Pages Function tetap jauh di bawah batas CPU (anti HTTP 503)
   if (!config.tursoUrl && !dbUrl) {
-    const res = await fetch('/api/data', {
-      method: 'GET',
-      credentials: 'include',
-    });
-    const data = await parseJsonSafe(res);
-    if (data) {
-      if (!res.ok || !data.success) {
-        const err = new Error(data.message || 'Gagal mengambil data dari server.');
-        err.status = res.status;
-        throw err;
+    const fetchPaginatedGroup = async (group, dataKey, pageSize = 500) => {
+      const allRows = [];
+      let offset = 0;
+      let hasMore = true;
+      let guard = 0;
+      while (hasMore && guard < 40) {
+        guard += 1;
+        const page = await fetchApiJson(`/api/data?group=${encodeURIComponent(group)}&offset=${offset}&limit=${pageSize}`, {
+          method: 'GET',
+        });
+        const rows = Array.isArray(page?.data?.[dataKey]) ? page.data[dataKey] : [];
+        allRows.push(...rows);
+        hasMore = Boolean(page?.hasMore) && rows.length > 0;
+        offset = Number(page?.nextOffset ?? offset + rows.length);
       }
-      return data;
-    }
-    const localCfg = getLocalStorageDirectConfig();
-    if (!localCfg.dbUrl) {
-      if (res.status >= 500) {
-        const err = new Error(`Server /api/data mengalami error (HTTP ${res.status}). Silakan coba sinkron lagi.`);
-        err.status = res.status;
-        throw err;
-      }
-      throw new Error('Backend /api/data belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
-    }
-    dbUrl = localCfg.dbUrl;
-    dbToken = localCfg.dbToken;
+      return allRows;
+    };
+
+    const [
+      masterRes,
+      logsRes,
+      penebusanList,
+      doList,
+      penyaluranList,
+      payments,
+      kasAngkutanList,
+      kasUmumList,
+    ] = await Promise.all([
+      fetchApiJson('/api/data?group=master', { method: 'GET' }),
+      fetchApiJson('/api/data?group=logs', { method: 'GET' }),
+      fetchPaginatedGroup('penebusan', 'penebusanList', 500),
+      fetchPaginatedGroup('do', 'doList', 500),
+      fetchPaginatedGroup('penyaluran', 'penyaluranList', 500),
+      fetchPaginatedGroup('payments', 'payments', 500),
+      fetchPaginatedGroup('kas_angkutan', 'kasAngkutanList', 500),
+      fetchPaginatedGroup('kas_umum', 'kasUmumList', 500),
+    ]);
+
+    return {
+      success: true,
+      mode: 'worker',
+      data: {
+        settings: masterRes?.data?.settings || {},
+        usersList: masterRes?.data?.usersList || [],
+        fertilizers: masterRes?.data?.fertilizers || [],
+        suppliers: masterRes?.data?.suppliers || [],
+        drivers: masterRes?.data?.drivers || [],
+        kiosks: masterRes?.data?.kiosks || [],
+        deposits: masterRes?.data?.deposits || [],
+        penebusanList,
+        doList,
+        penyaluranList,
+        payments,
+        kasAngkutanList,
+        kasUmumList,
+        activityLogs: logsRes?.data?.activityLogs || [],
+      },
+    };
   }
 
   if (!dbUrl) {

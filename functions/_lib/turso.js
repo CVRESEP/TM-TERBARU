@@ -271,6 +271,109 @@ export async function syncPartial(env, tableName, items, mode = 'append') {
   };
 }
 
+export async function fetchDataGroup(env, group, offset = 0, limit = 600) {
+  const client = getTursoClient(env);
+  const safeOffset = Math.max(0, Number.parseInt(offset, 10) || 0);
+  const safeLimit = Math.min(1000, Math.max(1, Number.parseInt(limit, 10) || 600));
+
+  if (group === 'master') {
+    const queries = [
+      'SELECT * FROM settings',
+      // Never send password column to browser
+      'SELECT id, username, name, role, branch FROM users',
+      'SELECT * FROM fertilizers',
+      'SELECT * FROM suppliers',
+      'SELECT * FROM drivers',
+      'SELECT * FROM kiosks',
+      'SELECT * FROM deposits',
+    ];
+    let results;
+    try {
+      results = await client.batch(queries, 'read');
+    } catch {
+      await ensureTables(client);
+      results = await Promise.all(queries.map((sql) => client.execute(sql).catch(() => ({ rows: [] }))));
+    }
+    const [setRes, usrRes, fertRes, supRes, drvRes, kiosRes, depRes] = results;
+    const settings = {};
+    for (const row of setRes.rows || []) {
+      try {
+        settings[row.key] = JSON.parse(row.value);
+      } catch {
+        settings[row.key] = row.value;
+      }
+    }
+    return {
+      success: true,
+      mode: 'worker',
+      group: 'master',
+      data: {
+        settings,
+        usersList: usrRes.rows || [],
+        fertilizers: fertRes.rows || [],
+        suppliers: supRes.rows || [],
+        drivers: drvRes.rows || [],
+        kiosks: kiosRes.rows || [],
+        deposits: depRes.rows || [],
+      },
+    };
+  }
+
+  if (group === 'logs') {
+    const res = await client
+      .execute('SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT 200')
+      .catch(() => ({ rows: [] }));
+    return {
+      success: true,
+      mode: 'worker',
+      group: 'logs',
+      data: { activityLogs: res.rows || [] },
+    };
+  }
+
+  const groupTableMap = {
+    penebusan: { table: 'penebusan', key: 'penebusanList' },
+    do: { table: 'do_expenses', key: 'doList' },
+    penyaluran: { table: 'penyaluran', key: 'penyaluranList' },
+    payments: { table: 'payments', key: 'payments' },
+    kas_angkutan: { table: 'kas_angkutan', key: 'kasAngkutanList' },
+    kas_umum: { table: 'kas_umum', key: 'kasUmumList' },
+  };
+
+  const target = groupTableMap[group];
+  if (!target) {
+    throw new Error(`Group data '${group}' tidak dikenal.`);
+  }
+
+  let res;
+  try {
+    res = await client.execute({
+      sql: `SELECT * FROM ${target.table} LIMIT ? OFFSET ?`,
+      args: [safeLimit, safeOffset],
+    });
+  } catch {
+    await ensureTables(client);
+    res = await client
+      .execute({
+        sql: `SELECT * FROM ${target.table} LIMIT ? OFFSET ?`,
+        args: [safeLimit, safeOffset],
+      })
+      .catch(() => ({ rows: [] }));
+  }
+
+  const rows = res?.rows || [];
+  return {
+    success: true,
+    mode: 'worker',
+    group,
+    hasMore: rows.length === safeLimit,
+    nextOffset: safeOffset + rows.length,
+    data: {
+      [target.key]: rows,
+    },
+  };
+}
+
 export async function fetchAllData(env) {
   const client = getTursoClient(env);
 

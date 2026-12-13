@@ -1,5 +1,5 @@
 import { getSessionUser, jsonResponse } from '../_lib/auth.js';
-import { fetchAllData } from '../_lib/turso.js';
+import { fetchAllData, fetchDataGroup } from '../_lib/turso.js';
 
 export async function onRequestGet({ request, env }) {
   const user = await getSessionUser(request, env);
@@ -8,6 +8,15 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
+    const url = new URL(request.url);
+    const group = String(url.searchParams.get('group') || '').trim();
+    if (group) {
+      const offset = url.searchParams.get('offset') || '0';
+      const limit = url.searchParams.get('limit') || '600';
+      const result = await fetchDataGroup(env, group, offset, limit);
+      return jsonResponse(result, 200);
+    }
+
     const result = await fetchAllData(env);
     return jsonResponse(result, 200);
   } catch (err) {

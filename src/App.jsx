@@ -186,35 +186,16 @@ export default function App() {
     });
   }, []);
 
-  const loadLocalData = () => {
-    const savedData = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (savedData) {
-      try {
-        const parsed = JSON.parse(savedData);
-        setSettings(parsed.settings || DEFAULT_SETTINGS);
-        setUsersList(parsed.usersList && parsed.usersList.length > 0 ? parsed.usersList : DEFAULT_USERS);
-        setFertilizers(parsed.fertilizers || DEFAULT_FERTILIZERS);
-        setSuppliers(parsed.suppliers || []);
-        setDrivers(parsed.drivers || []);
-        setKiosks(parsed.kiosks || []);
-        setPenebusanList(Array.isArray(parsed.penebusanList) ? parsed.penebusanList : []);
-        setDoList(Array.isArray(parsed.doList) ? parsed.doList : []);
-        setPenyaluranList(Array.isArray(parsed.penyaluranList) ? parsed.penyaluranList : []);
-        setPayments(Array.isArray(parsed.payments) ? parsed.payments : []);
-        setDeposits(Array.isArray(parsed.deposits) ? parsed.deposits : []);
-        setKasAngkutanList(Array.isArray(parsed.kasAngkutanList) ? parsed.kasAngkutanList : []);
-        setKasUmumList(normalizeKasUmumList(Array.isArray(parsed.kasUmumList) ? parsed.kasUmumList : []));
-        setActivityLogs(Array.isArray(parsed.activityLogs) ? parsed.activityLogs : []);
-        if (parsed.activeTab) setActiveTab(parsed.activeTab);
-        if (parsed.selectedBranch && currentUser?.role !== 'admin') setSelectedBranch(parsed.selectedBranch);
-        setIsDataLoaded(true);
-      } catch {
-        loadDefaults();
-      }
-    } else {
-      loadDefaults();
+  // Bersihkan cache database lokal lama agar aplikasi berjalan 100% full Cloudflare & Turso
+  useEffect(() => {
+    try {
+      localStorage.removeItem(LOCAL_STORAGE_KEY);
+      localStorage.removeItem('TURSO_DATABASE_URL');
+      localStorage.removeItem('TURSO_AUTH_TOKEN');
+    } catch {
+      // ignore
     }
-  };
+  }, []);
 
   const pullDataFromTurso = async (isSilent = false, rethrowOnError = false) => {
     if (isSyncingRef.current) return;
@@ -307,12 +288,6 @@ export default function App() {
           activityLogs: newLogs,
           lastSavedAt: new Date().toISOString()
         };
-        try {
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payloadToCache));
-        } catch (e) {
-          console.warn('Gagal update local cache:', e);
-        }
-
         setTursoSyncState({
           status: 'connected',
           lastSyncedAt: new Date(),
@@ -332,9 +307,6 @@ export default function App() {
         lastSyncedAt: prev.lastSyncedAt,
         errorMessage: err.message
       }));
-      if (!isDataLoaded) {
-        loadLocalData();
-      }
       if (rethrowOnError) {
         throw err;
       }
@@ -460,27 +432,6 @@ export default function App() {
       selectedBranch: newBranch,
       lastSavedAt: new Date().toISOString()
     };
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-    } catch (e) {
-      // Jangan sampai QuotaExceededError (localStorage > 5MB) menghentikan sinkronisasi ke Turso!
-      console.warn('Local cache penuh, tetap melanjutkan sinkronisasi ke Turso:', e?.message || e);
-      try {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
-          settings: newSet,
-          usersList: newUsers,
-          fertilizers: newFert,
-          suppliers: newSup,
-          kiosks: newKios,
-          drivers: newDrv,
-          activeTab: newTab,
-          selectedBranch: newBranch,
-          lastSavedAt: payload.lastSavedAt
-        }));
-      } catch {
-        // Ignore if still full
-      }
-    }
 
     if (isDataLoaded) {
         syncEpochRef.current += 1;
@@ -573,21 +524,8 @@ export default function App() {
     }
   };
 
-  const saveLocalOnly = (payloadOverrides = {}) => {
-    const payload = {
-      settings, usersList, fertilizers, suppliers, kiosks,
-      penebusanList, doList, penyaluranList, payments, deposits,
-      drivers, kasAngkutanList, kasUmumList, activityLogs,
-      activeTab, selectedBranch,
-      ...payloadOverrides,
-      lastSavedAt: new Date().toISOString()
-    };
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-    } catch (e) {
-      console.error('Gagal menyimpan ke database lokal (local only):', e);
-    }
-  };
+  // Mode full Cloudflare & Turso: tidak menyimpan database di localStorage
+  const saveLocalOnly = () => {};
 
   const logActionAndSave = (actionType, details, overrides = {}, syncOptions = null) => {
     const logEntry = {
