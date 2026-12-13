@@ -273,7 +273,34 @@ export async function syncPartial(env, tableName, items, mode = 'append') {
 
 export async function fetchAllData(env) {
   const client = getTursoClient(env);
-  await ensureTables(client);
+
+  const queries = [
+    'SELECT * FROM settings',
+    // Never send password column to browser
+    'SELECT id, username, name, role, branch FROM users',
+    'SELECT * FROM fertilizers',
+    'SELECT * FROM suppliers',
+    'SELECT * FROM drivers',
+    'SELECT * FROM kiosks',
+    'SELECT * FROM penebusan',
+    'SELECT * FROM do_expenses',
+    'SELECT * FROM penyaluran',
+    'SELECT * FROM payments',
+    'SELECT * FROM deposits',
+    'SELECT * FROM kas_angkutan',
+    'SELECT * FROM kas_umum',
+    'SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT 500',
+  ];
+
+  let results;
+  try {
+    results = await client.batch(queries, 'read');
+  } catch {
+    await ensureTables(client);
+    results = await Promise.all(
+      queries.map((sql) => client.execute(sql).catch(() => ({ rows: [] })))
+    );
+  }
 
   const [
     setRes,
@@ -290,23 +317,7 @@ export async function fetchAllData(env) {
     kaRes,
     kuRes,
     logRes,
-  ] = await Promise.all([
-    client.execute('SELECT * FROM settings').catch(() => ({ rows: [] })),
-    // Never send password column to browser
-    client.execute('SELECT id, username, name, role, branch FROM users').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM fertilizers').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM suppliers').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM drivers').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM kiosks').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM penebusan').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM do_expenses').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM penyaluran').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM payments').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM deposits').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM kas_angkutan').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM kas_umum').catch(() => ({ rows: [] })),
-    client.execute('SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT 500').catch(() => ({ rows: [] })),
-  ]);
+  ] = results;
 
   const settings = {};
   for (const row of setRes.rows) {

@@ -518,6 +518,11 @@ export async function fetchDataFromTurso(config = {}) {
     }
     const localCfg = getLocalStorageDirectConfig();
     if (!localCfg.dbUrl) {
+      if (res.status >= 500) {
+        const err = new Error(`Server /api/data mengalami error (HTTP ${res.status}). Silakan coba sinkron lagi.`);
+        err.status = res.status;
+        throw err;
+      }
       throw new Error('Backend /api/data belum tersedia dan TURSO_DATABASE_URL lokal belum diisi.');
     }
     dbUrl = localCfg.dbUrl;
