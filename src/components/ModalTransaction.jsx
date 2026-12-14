@@ -369,7 +369,10 @@ function ModalTransactionContent({
           totalAmount: totalAmt,
           dpAmount: paidDp,
           diBayar: paidDp,
+          paidAmount: paidDp,
           kurangBayar: Math.max(0, totalAmt - paidDp),
+          remainingAmount: Math.max(0, totalAmt - paidDp),
+          keterangan: paymentStatus === 'Lunas' ? 'LUNAS' : 'BELUM LUNAS',
           paymentStatus, driverName, vehiclePlate,
           deliveryStatus: editData?.deliveryStatus || 'Tersalurkan', notes
         }, Boolean(editData));

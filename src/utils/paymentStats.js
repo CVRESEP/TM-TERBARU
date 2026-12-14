@@ -78,7 +78,7 @@ export function buildPaymentIndex(paymentsList = []) {
 
     const pmDoNo = String(pm.doNo || pm.doRefId || '').trim();
     const pmKios = String(pm.kiosName || pm.kiosId || '').trim().toLowerCase();
-    if (pmDoNo && pmKios) {
+    if (pmDoNo && pmKios && (!pmPId || pmPId === pmDoNo)) {
       const key = `${pmDoNo}___${pmKios}`;
       if (!byDoKios.has(key)) byDoKios.set(key, { list: [], sum: 0 });
       const entry = byDoKios.get(key);

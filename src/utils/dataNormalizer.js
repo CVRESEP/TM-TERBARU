@@ -334,7 +334,7 @@ export function normalizePenyaluranList(rawList = [], rawPenebusan = [], rawDoLi
                       'TOTAL TAGIHAN','Total Tagihan','tagihan'], 0)
     );
     const rawDiBayar = getField(item, [
-      'totalBayarTempo','totalBayar','diBayar','paidAmount','DI BAYAR',
+      'dpAmount','dp_amount','totalBayarTempo','totalBayar','diBayar','paidAmount','DI BAYAR',
       'Di Bayar','DIBAYAR','dibayar','bayar'
     ]);
     const rawDiBayarNum = rawDiBayar !== undefined ? Number(rawDiBayar) : undefined;
@@ -345,15 +345,22 @@ export function normalizePenyaluranList(rawList = [], rawPenebusan = [], rawDoLi
     ]);
     const rawKurangBayarNum = rawKurangBayar !== undefined ? Number(rawKurangBayar) : undefined;
 
+    const rawKet = cleanStr(
+      getField(item, ['keterangan','paymentStatus','KETERANGAN','status_bayar','statusBayar','LUNAS']) || ''
+    ).toUpperCase();
+
     let paidAmount = 0;
     let remainingAmount = 0;
 
-    if (rawKurangBayarNum !== undefined) {
+    if (rawKurangBayarNum !== undefined && !Number.isNaN(rawKurangBayarNum)) {
       remainingAmount = rawKurangBayarNum;
       paidAmount = Math.max(0, totalAmount - remainingAmount);
-    } else if (rawDiBayarNum !== undefined) {
+    } else if (rawDiBayarNum !== undefined && !Number.isNaN(rawDiBayarNum)) {
       paidAmount = rawDiBayarNum;
       remainingAmount = Math.max(0, totalAmount - paidAmount);
+    } else if (rawKet.includes('LUNAS') && !rawKet.includes('BELUM')) {
+      paidAmount = totalAmount;
+      remainingAmount = 0;
     } else {
       paidAmount = 0;
       remainingAmount = totalAmount;
@@ -363,9 +370,6 @@ export function normalizePenyaluranList(rawList = [], rawPenebusan = [], rawDoLi
       getField(item, ['pricePerTon','hargaPerTon','harga_per_ton','HARGA/TON'], 0)
     );
 
-    const rawKet = cleanStr(
-      getField(item, ['keterangan','paymentStatus','KETERANGAN','status_bayar','statusBayar','LUNAS']) || ''
-    ).toUpperCase();
     let paymentStatus = 'Tempo';
     if (rawKet.includes('LUNAS') && !rawKet.includes('BELUM') && remainingAmount <= 0) {
       paymentStatus = 'Lunas';
@@ -414,7 +418,7 @@ export function normalizePenyaluranList(rawList = [], rawPenebusan = [], rawDoLi
       doNo: doRefId,
       date: parseDateStandard(dateRaw),
       branch,
-      kiosId: kiosName,
+      kiosId: cleanStr(getField(item, ['kiosId', 'kios_id', 'kodeKios']), kiosName),
       kiosName,
       fertilizerId: fertilizerName,
       fertilizerName,
@@ -423,9 +427,12 @@ export function normalizePenyaluranList(rawList = [], rawPenebusan = [], rawDoLi
       pricePerTon,
       totalAmount,
       dpAmount: paidAmount,
+      diBayar: paidAmount,
       paidAmount,
+      kurangBayar: remainingAmount,
       remainingAmount,
       paymentStatus,
+      keterangan: paymentStatus === 'Lunas' ? 'LUNAS' : 'BELUM LUNAS',
       driverName,
       vehiclePlate,
       deliveryStatus: cleanStr(getField(item, ['deliveryStatus','status_kirim']), 'delivered'),
@@ -560,17 +567,25 @@ export function normalizeKasAngkutanList(rawList = []) {
     const calcTotal = adminFee + mealFee + palangFee + solarFee + driverWage + overtimeFee + helperFee + otherFee;
     const amount = Number(item.amount || item.nominal || item.totalCost || item.total || (calcTotal > 0 ? calcTotal : 0));
 
+    const rawTypeStr = cleanStr(item.type || item.transactionType || item.tipePengeluaran, 'PENGELUARAN').toUpperCase();
+    const normalizedType = (rawTypeStr.includes('PEMASUKAN') || rawTypeStr.includes('MASUK') || rawTypeStr.includes('REIMBURSE'))
+      ? 'PEMASUKAN'
+      : 'PENGELUARAN';
+    const descText = cleanStr(item.uraian || item.description || item.notes || '');
+
     return {
       id: cleanStr(item.id || `KA-${idx + 1}`),
       branch,
+      kabupaten: branch.toUpperCase(),
       date: parseDateStandard(item.tanggal || item.date),
       doNo: cleanStr(item.noDo || item.doNo || ''),
       penyaluranNo: cleanStr(item.penyaluranNo || item.noPenyaluran || item.nomorPenyaluran || ''),
       kiosName: cleanStr(item.kiosName || item.namaKios || ''),
       driverName: cleanStr(item.driverName || item.namaSopir || item.sopir || ''),
-      transactionType: cleanStr(item.transactionType || item.tipePengeluaran, 'Pengeluaran Kas Angkutan'),
-      description: cleanStr(item.description || item.uraian || item.notes || ''),
-      uraian: cleanStr(item.description || item.uraian || item.notes || ''),
+      type: normalizedType,
+      transactionType: normalizedType,
+      description: descText,
+      uraian: descText,
       amount,
       nominal: amount,
       admin: adminFee,

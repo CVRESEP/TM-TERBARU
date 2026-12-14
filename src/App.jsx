@@ -240,7 +240,7 @@ export default function App() {
           };
         });
         const newDep = Array.isArray(d.deposits) ? d.deposits : [];
-        const newKasAngkut = Array.isArray(d.kasAngkutanList) ? d.kasAngkutanList : [];
+        const newKasAngkut = Array.isArray(d.kasAngkutanList) ? normalizeKasAngkutanList(d.kasAngkutanList) : [];
         const newKasUmum = Array.isArray(d.kasUmumList) ? normalizeKasUmumList(d.kasUmumList) : [];
         const newLogs = Array.isArray(d.activityLogs) ? d.activityLogs : [];
 
@@ -935,6 +935,7 @@ export default function App() {
           uraian: `BIAYA ANGKUTAN - ${refNo} - ${prodName} - ${kN} - ${qty} TON`,
           description: `BIAYA ANGKUTAN - ${refNo} - ${prodName} - ${kN} - ${qty} TON`,
           amount: totalCost,
+          nominal: totalCost,
           admin: adminVal,
           adminFee: adminVal,
           uangMakan: uangMakanVal,

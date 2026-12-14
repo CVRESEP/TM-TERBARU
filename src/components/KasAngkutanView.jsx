@@ -346,23 +346,39 @@ export default function KasAngkutanView({
 
   const handleOpenModal = (item = null) => {
     if (item) {
+      const pickCost = (...keys) => {
+        for (const k of keys) {
+          if (item[k] !== undefined && item[k] !== null && item[k] !== '') {
+            const num = Number(item[k]);
+            if (!Number.isNaN(num) && num > 0) return num;
+          }
+        }
+        return 0;
+      };
+      const rawKab = String(item.kabupaten || item.branch || 'MAGETAN').toUpperCase();
+      const normalizedKab = rawKab.includes('SRAGEN') ? 'SRAGEN' : 'MAGETAN';
+      const rawType = String(item.type || item.transactionType || 'PENGELUARAN').toUpperCase();
+      const normalizedType = (rawType.includes('PEMASUKAN') || rawType.includes('MASUK') || rawType.includes('REIMBURSE'))
+        ? 'PEMASUKAN'
+        : 'PENGELUARAN';
+
       setEditingItem(item);
-      setKabupaten(item.kabupaten || item.branch || 'MAGETAN');
+      setKabupaten(normalizedKab);
       setDoNo(item.doNo || '');
       setPenyaluranNo(item.penyaluranNo || '');
       setDate(item.date || new Date().toISOString().split('T')[0]);
-      setType(item.type || 'PENGELUARAN');
+      setType(normalizedType);
       setKiosName(item.kiosName || '');
       setDriverName(item.driverName || '');
-      setUraian(item.uraian || '');
-      setAdminCost(formatCurrencyInput(item.admin || 0));
-      setUangMakanCost(formatCurrencyInput(item.uangMakan || 0));
-      setPalangCost(formatCurrencyInput(item.palang || 0));
-      setSolarCost(formatCurrencyInput(item.solar || 0));
-      setUpahSopirCost(formatCurrencyInput(item.upahSopir || 0));
-      setLemburCost(formatCurrencyInput(item.lembur || 0));
-      setHelperCost(formatCurrencyInput(item.helper || 0));
-      setLainLainCost(formatCurrencyInput(item.lainLain || 0));
+      setUraian(item.uraian || item.description || '');
+      setAdminCost(formatCurrencyInput(pickCost('admin', 'adminFee', 'adminCost')));
+      setUangMakanCost(formatCurrencyInput(pickCost('uangMakan', 'mealFee', 'uangMakanCost', 'makan')));
+      setPalangCost(formatCurrencyInput(pickCost('palang', 'palangFee', 'palangCost')));
+      setSolarCost(formatCurrencyInput(pickCost('solar', 'solarFee', 'solarCost')));
+      setUpahSopirCost(formatCurrencyInput(pickCost('upahSopir', 'driverWage', 'upahSopirCost', 'upah')));
+      setLemburCost(formatCurrencyInput(pickCost('lembur', 'overtimeFee', 'lemburCost')));
+      setHelperCost(formatCurrencyInput(pickCost('helper', 'helperFee', 'helperCost')));
+      setLainLainCost(formatCurrencyInput(pickCost('lainLain', 'otherFee', 'lainLainCost', 'lain_lain')));
     } else {
       setEditingItem(null);
       const defaultKab = selectedBranch === 'ALL' ? (settings.branch1Name || 'MAGETAN').toUpperCase() : selectedBranch.toUpperCase();
@@ -395,6 +411,15 @@ export default function KasAngkutanView({
       return;
     }
 
+    const adminVal = parseCurrencyInput(adminCost);
+    const uangMakanVal = parseCurrencyInput(uangMakanCost);
+    const palangVal = parseCurrencyInput(palangCost);
+    const solarVal = parseCurrencyInput(solarCost);
+    const upahSopirVal = parseCurrencyInput(upahSopirCost);
+    const lemburVal = parseCurrencyInput(lemburCost);
+    const helperVal = parseCurrencyInput(helperCost);
+    const lainLainVal = parseCurrencyInput(lainLainCost);
+
     const payload = {
       id: editingItem ? editingItem.id : `KAS-ANGKUT-${Date.now()}`,
       kabupaten,
@@ -403,19 +428,30 @@ export default function KasAngkutanView({
       penyaluranNo,
       date,
       type,
+      transactionType: type,
       kiosName,
       driverName,
       uraian,
+      description: uraian,
       nominal: totalNominal,
       amount: totalNominal,
-      admin: parseCurrencyInput(adminCost),
-      uangMakan: parseCurrencyInput(uangMakanCost),
-      palang: parseCurrencyInput(palangCost),
-      solar: parseCurrencyInput(solarCost),
-      upahSopir: parseCurrencyInput(upahSopirCost),
-      lembur: parseCurrencyInput(lemburCost),
-      helper: parseCurrencyInput(helperCost),
-      lainLain: parseCurrencyInput(lainLainCost),
+      admin: adminVal,
+      adminFee: adminVal,
+      uangMakan: uangMakanVal,
+      mealFee: uangMakanVal,
+      palang: palangVal,
+      palangFee: palangVal,
+      solar: solarVal,
+      solarFee: solarVal,
+      upahSopir: upahSopirVal,
+      driverWage: upahSopirVal,
+      lembur: lemburVal,
+      overtimeFee: lemburVal,
+      helper: helperVal,
+      helperFee: helperVal,
+      lainLain: lainLainVal,
+      otherFee: lainLainVal,
+      notes: editingItem?.notes || ''
     };
 
     onAddKasAngkutan(payload, Boolean(editingItem));
