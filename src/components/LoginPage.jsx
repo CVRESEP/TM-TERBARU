@@ -75,6 +75,7 @@ export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
 
   return (
     <div
+      className="login-page-shell"
       style={{
         minHeight: '100vh',
         position: 'relative',
@@ -100,6 +101,7 @@ export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
 
       {/* Top Navigation Bar */}
       <header
+        className="login-header"
         style={{
           position: 'absolute',
           top: 0,
@@ -129,6 +131,7 @@ export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
           }}
         >
           <span
+            className="login-brand-title"
             style={{
               fontSize: '36px',
               fontWeight: 800,
@@ -141,6 +144,7 @@ export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
             TANI <span style={{ color: '#86efac' }}>MAKMUR</span>
           </span>
           <span
+            className="login-brand-subtitle"
             style={{
               fontSize: '13px',
               fontWeight: 600,
@@ -168,6 +172,7 @@ export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
         />
 
         <nav
+          className="login-header-nav"
           style={{
             justifySelf: 'end',
             display: 'flex',
