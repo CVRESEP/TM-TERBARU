@@ -985,7 +985,19 @@ export default function App() {
   };
 
   const handleDeleteItem = (type, id) => {
-    let s = [...suppliers], k = [...kiosks], p = [...penebusanList], d = [...doList], sl = [...penyaluranList], drv = [...drivers], pay = [...payments];
+    let s = [...suppliers], k = [...kiosks], p = [...penebusanList], d = [...doList], sl = [...penyaluranList], drv = [...drivers], pay = [...payments], ka = [...kasAngkutanList];
+
+    const isKasLinkedToSalur = (kaItem, salur) => {
+      if (!kaItem || !salur) return false;
+      const sId = String(salur.id || '').trim();
+      const sNo = String(salur.penyaluranNo || salur.nomorPenyaluran || salur.sjNo || '').trim();
+      const kaPId = String(kaItem.penyaluranId || '').trim();
+      const kaPNo = String(kaItem.penyaluranNo || kaItem.nomorPenyaluran || '').trim();
+      return Boolean(
+        (kaPId && (kaPId === sId || (sNo && kaPId === sNo))) ||
+        (kaPNo && (kaPNo === sId || (sNo && kaPNo === sNo)))
+      );
+    };
 
     if (type === 'penebusan') {
       const targetPenebusan = p.find(i => i.id === id);
@@ -1008,11 +1020,16 @@ export default function App() {
         (item.penyaluranId && linkedSalurIds.has(item.penyaluranId)) || (targetDoNo && item.doNo === targetDoNo)
       );
 
-      const confirmMsg = linkedDos.length > 0 || linkedSalur.length > 0 || linkedPayments.length > 0
-        ? `MENGHAPUS PENEBUSAN NO. DO "${targetDoNo || id}"AKAN MENGHAPUS SEMUA DATA TURUNAN BERIKUT:\n\n`+
+      // Find all linked Kas Angkutan
+      const linkedKas = ka.filter(item => linkedSalur.some(salur => isKasLinkedToSalur(item, salur)));
+      const linkedKasIds = new Set(linkedKas.map(item => item.id));
+
+      const confirmMsg = linkedDos.length > 0 || linkedSalur.length > 0 || linkedPayments.length > 0 || linkedKas.length > 0
+        ? `MENGHAPUS PENEBUSAN NO. DO "${targetDoNo || id}" AKAN MENGHAPUS SEMUA DATA TURUNAN BERIKUT:\n\n`+
           `• ${linkedDos.length} Data Pengeluaran DO Gudang\n` +
           `• ${linkedSalur.length} Data Penyaluran Kios\n` +
-          `• ${linkedPayments.length} Log Pelunasan Tagihan\n\n` +
+          `• ${linkedPayments.length} Log Pelunasan Tagihan\n` +
+          `• ${linkedKas.length} Data Kas Angkutan\n\n` +
           `Apakah Anda yakin ingin menghapus data Penebusan ini beserta seluruh riwayat turunannya?`
         : `Apakah Anda yakin ingin menghapus data penebusan ini?`;
 
@@ -1026,22 +1043,26 @@ export default function App() {
           const removedDoIds = d.filter(i => linkedDoIds.has(i.id) || i.doNo === targetDoNo).map(i => i.id);
           const removedSalurIds = sl.filter(i => linkedSalurIds.has(i.id) || i.doNo === targetDoNo).map(i => i.id);
           const removedPayIds = pay.filter(i => linkedSalurIds.has(i.penyaluranId) || i.doNo === targetDoNo).map(i => i.id);
+          const removedKasIds = ka.filter(i => linkedKasIds.has(i.id)).map(i => i.id);
 
           p = p.filter(i => i.id !== id);
           d = d.filter(i => !linkedDoIds.has(i.id) && i.doNo !== targetDoNo);
           sl = sl.filter(i => !linkedSalurIds.has(i.id) && i.doNo !== targetDoNo);
           pay = pay.filter(i => !linkedSalurIds.has(i.penyaluranId) && i.doNo !== targetDoNo);
+          ka = ka.filter(i => !linkedKasIds.has(i.id));
 
           setPenebusanList(p);
           setDoList(d);
           setPenyaluranList(sl);
           setPayments(pay);
-          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+          setKasAngkutanList(ka);
+          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv, usersList, activityLogs, activeTab, selectedBranch, ka, kasUmumList, {
             deletions: [
               { tableName: 'penebusan', ids: removedPenIds },
               { tableName: 'do_expenses', ids: removedDoIds },
               { tableName: 'penyaluran', ids: removedSalurIds },
-              { tableName: 'payments', ids: removedPayIds }
+              { tableName: 'payments', ids: removedPayIds },
+              { tableName: 'kas_angkutan', ids: removedKasIds }
             ]
           });
           setConfirmConfig(null);
@@ -1063,10 +1084,15 @@ export default function App() {
         (item.penyaluranId && linkedSalurIds.has(item.penyaluranId)) || (targetDoNo && item.doNo === targetDoNo)
       );
 
-      const confirmMsg = linkedSalur.length > 0 || linkedPayments.length > 0
-        ? `MENGHAPUS DO GUDANG NO "${targetDoNo || id}"AKAN MENGHAPUS DATA TURUNAN BERIKUT:\n\n`+
+      // Find all linked Kas Angkutan
+      const linkedKas = ka.filter(item => linkedSalur.some(salur => isKasLinkedToSalur(item, salur)));
+      const linkedKasIds = new Set(linkedKas.map(item => item.id));
+
+      const confirmMsg = linkedSalur.length > 0 || linkedPayments.length > 0 || linkedKas.length > 0
+        ? `MENGHAPUS DO GUDANG NO "${targetDoNo || id}" AKAN MENGHAPUS DATA TURUNAN BERIKUT:\n\n`+
           `• ${linkedSalur.length} Data Penyaluran Kios\n` +
-          `• ${linkedPayments.length} Log Pelunasan Tagihan\n\n` +
+          `• ${linkedPayments.length} Log Pelunasan Tagihan\n` +
+          `• ${linkedKas.length} Data Kas Angkutan\n\n` +
           `Apakah Anda yakin ingin menghapus DO ini beserta riwayat turunannya?`
         : `Apakah Anda yakin ingin menghapus data pengeluaran DO ini?`;
 
@@ -1079,19 +1105,23 @@ export default function App() {
           const removedDoIds = d.filter(i => i.id === id).map(i => i.id);
           const removedSalurIds = sl.filter(i => linkedSalurIds.has(i.id) || i.doNo === targetDoNo).map(i => i.id);
           const removedPayIds = pay.filter(i => linkedSalurIds.has(i.penyaluranId) || i.doNo === targetDoNo).map(i => i.id);
+          const removedKasIds = ka.filter(i => linkedKasIds.has(i.id)).map(i => i.id);
 
           d = d.filter(i => i.id !== id);
           sl = sl.filter(i => !linkedSalurIds.has(i.id) && i.doNo !== targetDoNo);
           pay = pay.filter(i => !linkedSalurIds.has(i.penyaluranId) && i.doNo !== targetDoNo);
+          ka = ka.filter(i => !linkedKasIds.has(i.id));
 
           setDoList(d);
           setPenyaluranList(sl);
           setPayments(pay);
-          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv, usersList, activityLogs, activeTab, selectedBranch, kasAngkutanList, kasUmumList, {
+          setKasAngkutanList(ka);
+          saveData(settings, fertilizers, s, k, p, d, sl, pay, deposits, drv, usersList, activityLogs, activeTab, selectedBranch, ka, kasUmumList, {
             deletions: [
               { tableName: 'do_expenses', ids: removedDoIds },
               { tableName: 'penyaluran', ids: removedSalurIds },
-              { tableName: 'payments', ids: removedPayIds }
+              { tableName: 'payments', ids: removedPayIds },
+              { tableName: 'kas_angkutan', ids: removedKasIds }
             ]
           });
           setConfirmConfig(null);
@@ -1111,8 +1141,15 @@ export default function App() {
         item.penyaluranNo === targetSalurNo
       );
 
-      const confirmMsg = linkedPayments.length > 0
-        ? `Menghapus data penyaluran kios ini akan menghapus ${linkedPayments.length} log pelunasan terkait. Lanjutkan?`
+      const linkedKas = ka.filter(item => isKasLinkedToSalur(item, targetSalur));
+      const linkedKasIds = new Set(linkedKas.map(item => item.id));
+
+      const linkedParts = [];
+      if (linkedPayments.length > 0) linkedParts.push(`${linkedPayments.length} log pelunasan`);
+      if (linkedKas.length > 0) linkedParts.push(`${linkedKas.length} data kas angkutan`);
+
+      const confirmMsg = linkedParts.length > 0
+        ? `Menghapus data penyaluran kios ini akan ikut menghapus ${linkedParts.join(' dan ')} terkait. Lanjutkan?`
         : `Apakah Anda yakin ingin menghapus data penyaluran kios ini?`;
 
       setConfirmConfig({
@@ -1130,16 +1167,20 @@ export default function App() {
 
           const removedSalurIds = sl.filter(isTargetSalur).map(i => i.id);
           const removedPayIds = pay.filter(isTargetPay).map(i => i.id);
+          const removedKasIds = ka.filter(i => linkedKasIds.has(i.id)).map(i => i.id);
 
           sl = sl.filter(i => !isTargetSalur(i));
           pay = pay.filter(i => !isTargetPay(i));
+          ka = ka.filter(i => !linkedKasIds.has(i.id));
 
           setPenyaluranList(sl);
           setPayments(pay);
-          logActionAndSave('HAPUS_PENYALURAN', `Hapus Penyaluran ${targetSalurNo}`, { newSalur: sl, newPay: pay }, {
+          setKasAngkutanList(ka);
+          logActionAndSave('HAPUS_PENYALURAN', `Hapus Penyaluran ${targetSalurNo}`, { newSalur: sl, newPay: pay, newKasAngkut: ka }, {
             deletions: [
               { tableName: 'penyaluran', ids: removedSalurIds },
-              { tableName: 'payments', ids: removedPayIds }
+              { tableName: 'payments', ids: removedPayIds },
+              { tableName: 'kas_angkutan', ids: removedKasIds }
             ]
           });
           setConfirmConfig(null);
@@ -1679,8 +1720,38 @@ export default function App() {
           deletions.push({ tableName: 'do_expenses', ids: d.filter(item => idSet.has(item.id)).map(item => item.id) });
           d = d.filter(item => !idSet.has(item.id));
         } else if (type === 'penyaluran') {
-          deletions.push({ tableName: 'penyaluran', ids: sl.filter(item => idSet.has(item.id)).map(item => item.id) });
+          const removedSalur = sl.filter(item => idSet.has(item.id));
+          const removedSalurIds = removedSalur.map(item => item.id);
+          const removedSalurKeys = new Set();
+          removedSalur.forEach(sItem => {
+            if (sItem.id) removedSalurKeys.add(String(sItem.id).trim());
+            if (sItem.penyaluranNo) removedSalurKeys.add(String(sItem.penyaluranNo).trim());
+            if (sItem.nomorPenyaluran) removedSalurKeys.add(String(sItem.nomorPenyaluran).trim());
+            if (sItem.sjNo) removedSalurKeys.add(String(sItem.sjNo).trim());
+          });
+
+          const isLinkedPay = (pm) => {
+            const k1 = String(pm.penyaluranId || '').trim();
+            const k2 = String(pm.nomorPenyaluran || '').trim();
+            const k3 = String(pm.penyaluranNo || '').trim();
+            return (k1 && removedSalurKeys.has(k1)) || (k2 && removedSalurKeys.has(k2)) || (k3 && removedSalurKeys.has(k3));
+          };
+          const isLinkedKas = (kaItem) => {
+            const k1 = String(kaItem.penyaluranId || '').trim();
+            const k2 = String(kaItem.penyaluranNo || kaItem.nomorPenyaluran || '').trim();
+            return (k1 && removedSalurKeys.has(k1)) || (k2 && removedSalurKeys.has(k2));
+          };
+
+          const removedPayIds = pay.filter(isLinkedPay).map(item => item.id);
+          const removedKasIds = ka.filter(isLinkedKas).map(item => item.id);
+
+          deletions.push({ tableName: 'penyaluran', ids: removedSalurIds });
+          if (removedPayIds.length > 0) deletions.push({ tableName: 'payments', ids: removedPayIds });
+          if (removedKasIds.length > 0) deletions.push({ tableName: 'kas_angkutan', ids: removedKasIds });
+
           sl = sl.filter(item => !idSet.has(item.id));
+          pay = pay.filter(item => !isLinkedPay(item));
+          ka = ka.filter(item => !isLinkedKas(item));
         } else if (type === 'payment_deposit') {
           deletions.push({ tableName: 'payments', ids: pay.filter(item => idSet.has(item.id)).map(item => item.id) });
           deletions.push({ tableName: 'deposits', ids: dep.filter(item => idSet.has(item.id)).map(item => item.id) });
