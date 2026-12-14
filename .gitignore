@@ -28,3 +28,15 @@ Backup_*.json
 Backup_*.xlsx
 data firestore/
 implementation_plan.md
+
+# Workspace temp/logs & root image copies
+capture/
+inbox/
+investigation.cany/
+craft.json
+feed.json
+usage.json
+/TM-LOGO.jpg
+/background.png
+/pexels-tomfisk-4726224.jpg
+/sawah-di-bali_1385-1430.avif

@@ -12,6 +12,8 @@ import ImportModuleButton from './ImportModuleButton';
 import ResizableTh from './ResizableTh';
 import { useResizableColumns } from '../utils/useResizableColumns';
 import DateInputDdmmyyyy, { getTodayDdmmyyyy, isoToDdmmyyyy, parseDdmmyyyyToIso } from './DateInputDdmmyyyy';
+import ModalPembayaranPdfPreview from './ModalPembayaranPdfPreview';
+import { buildPembayaranReportData } from '../utils/exportPembayaranPdf';
 
 export default function PembayaranKiosView({
   selectedBranch = 'ALL',
@@ -29,7 +31,8 @@ export default function PembayaranKiosView({
   settings = {},
   onNavigate,
   onImportModuleData,
-  onSyncPaymentStatus
+  onSyncPaymentStatus,
+  currentUser
 }) {
   const [activeTabSection, setActiveTabSection] = useState('tagihan_do'); // 'tagihan_do' | 'rekap_kios' | 'riwayat'
   const rekapCols = useResizableColumns('tmb_col_widths_rekap_kios');
@@ -63,6 +66,7 @@ export default function PembayaranKiosView({
 
   // Kios History Modal State
   const [historyKios, setHistoryKios] = useState(null);
+  const [pdfPreviewData, setPdfPreviewData] = useState(null);
 
   const handleOpenKiosHistoryByKiosId = (kiosId, fallbackName = '') => {
     const foundKios = (kiosks || []).find(k => k && k.id === kiosId);
@@ -518,6 +522,63 @@ export default function PembayaranKiosView({
                  Sinkronkan Pembayaran
               </button>
             )}
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', fontWeight: 700 }}
+              onClick={() => {
+                const selectedKiosObj = selectedKiosId !== 'ALL' ? (kiosks || []).find(k => k && k.id === selectedKiosId) : null;
+                const selectedKiosName = selectedKiosObj ? selectedKiosObj.name : 'Semua Kios';
+                const targetKiosksForExport = selectedKiosId === 'ALL'
+                  ? filteredKiosks
+                  : filteredKiosks.filter(k => k && k.id === selectedKiosId);
+
+                const rekapKiosRows = targetKiosksForExport.map(kios => {
+                  const kiosSalur = (penyaluranList || []).filter(p => matchKiosObject(p, kios) && matchesDateFilter(p.date, filterStateRekap));
+                  const tagihanTotal = kiosSalur.reduce((s, p) => s + Number(p?.totalAmount || 0), 0);
+                  const terbayarTotal = kiosSalur.reduce((s, p) => s + getPenyaluranPaymentStats(p).terbayar, 0);
+                  const kekuranganPembayaran = kiosSalur.reduce((s, p) => s + getPenyaluranPaymentStats(p).sisa, 0);
+                  const depositTotal = getKiosDepositSum(kios.id);
+                  const isDeduct = isKiosDeductEnabled(kios.id);
+                  const netKekurangan = isDeduct ? Math.max(0, kekuranganPembayaran - depositTotal) : kekuranganPembayaran;
+                  return {
+                    id: kios.id,
+                    code: kios.code || kios.id,
+                    name: kios.name,
+                    owner: kios.owner || '-',
+                    branch: kios.branch || '-',
+                    tagihanTotal,
+                    terbayarTotal,
+                    kekuranganPembayaran,
+                    depositTotal,
+                    netKekurangan,
+                  };
+                });
+
+                const currentFilterState = activeTabSection === 'rekap_kios'
+                  ? filterStateRekap
+                  : activeTabSection === 'riwayat'
+                    ? filterStateRiwayat
+                    : filterStateTagihan;
+
+                setPdfPreviewData(buildPembayaranReportData({
+                  activeTabSection,
+                  selectedBranch,
+                  selectedKiosName,
+                  filterState: currentFilterState,
+                  searchTerm,
+                  settings,
+                  currentUser,
+                  recapStats,
+                  tagihanItems: filteredPenyaluran,
+                  rekapKiosRows,
+                  riwayatItems: riwayatLogs,
+                }));
+              }}
+              title="Export Laporan Pembayaran Kios (sesuai tab & filter aktif) ke PDF"
+            >
+              Export PDF Laporan
+            </button>
           </div>
         </div>
       </div>
@@ -1475,6 +1536,8 @@ export default function PembayaranKiosView({
           </div>
         </div>
       )}
+
+      <ModalPembayaranPdfPreview reportData={pdfPreviewData} onClose={() => setPdfPreviewData(null)} />
     </div>
   );
 }

@@ -2255,6 +2255,7 @@ export default function App() {
               onImportModuleData={settings?.migrationMode ? handleImportModuleData : null}
               onSyncPaymentStatus={handleSyncPaymentStatus}
               onSyncData={handleManualSync}
+              currentUser={currentUser}
             />
           </ErrorBoundary>
         )}
