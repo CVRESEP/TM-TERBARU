@@ -622,8 +622,8 @@ export default function DashboardView({
               const svgW = 440;
               const svgH = 250;
               const padL = 38;
-              const padR = 24;
-              const padT = 18;
+              const padR = 28;
+              const padT = 26;
               const padB = 36;
               const plotW = svgW - padL - padR;
               const plotH = svgH - padT - padB;
@@ -701,31 +701,81 @@ export default function DashboardView({
                   )}
 
                   {showB1 &&
-                    b1Coords.map((c, idx) => (
-                      <circle
-                        key={`b1-${c.p.key}`}
-                        cx={c.x}
-                        cy={c.y}
-                        r={hoveredLineIdx === idx ? '6.5' : '4.5'}
-                        fill="#15803d"
-                        stroke="#ffffff"
-                        strokeWidth="1.8"
-                        style={{ pointerEvents: 'none', transition: 'r 0.12s ease' }}
-                      />
-                    ))}
+                    b1Coords.map((c, idx) => {
+                      const rawVal = salurMetric === 'amount' ? c.p.b1Amount : c.p.b1Ton;
+                      const valLabel =
+                        salurMetric === 'amount'
+                          ? formatCompactRp(rawVal).replace('Rp ', '')
+                          : `${rawVal >= 100 ? Math.round(rawVal) : Number(rawVal.toFixed(1))}T`;
+                      const b2Y = b2Coords[idx]?.y;
+                      const isCloseToB2 = showB2 && typeof b2Y === 'number' && Math.abs(c.y - b2Y) < 18;
+                      const placeBelow = isCloseToB2 && c.y > b2Y && c.y + 16 < padT + plotH;
+                      const labelY = placeBelow ? c.y + 15 : Math.max(12, c.y - 9);
+                      return (
+                        <g key={`b1-${c.p.key}`} style={{ pointerEvents: 'none' }}>
+                          <circle
+                            cx={c.x}
+                            cy={c.y}
+                            r={hoveredLineIdx === idx ? '6.5' : '4.5'}
+                            fill="#15803d"
+                            stroke="#ffffff"
+                            strokeWidth="1.8"
+                            style={{ transition: 'r 0.12s ease' }}
+                          />
+                          <text
+                            x={c.x}
+                            y={labelY}
+                            textAnchor="middle"
+                            fontSize="9.5"
+                            fontWeight="700"
+                            fill="#166534"
+                            stroke="#ffffff"
+                            strokeWidth="3"
+                            paintOrder="stroke"
+                          >
+                            {valLabel}
+                          </text>
+                        </g>
+                      );
+                    })}
                   {showB2 &&
-                    b2Coords.map((c, idx) => (
-                      <circle
-                        key={`b2-${c.p.key}`}
-                        cx={c.x}
-                        cy={c.y}
-                        r={hoveredLineIdx === idx ? '6.5' : '4.5'}
-                        fill="#2563eb"
-                        stroke="#ffffff"
-                        strokeWidth="1.8"
-                        style={{ pointerEvents: 'none', transition: 'r 0.12s ease' }}
-                      />
-                    ))}
+                    b2Coords.map((c, idx) => {
+                      const rawVal = salurMetric === 'amount' ? c.p.b2Amount : c.p.b2Ton;
+                      const valLabel =
+                        salurMetric === 'amount'
+                          ? formatCompactRp(rawVal).replace('Rp ', '')
+                          : `${rawVal >= 100 ? Math.round(rawVal) : Number(rawVal.toFixed(1))}T`;
+                      const b1Y = b1Coords[idx]?.y;
+                      const isCloseToB1 = showB1 && typeof b1Y === 'number' && Math.abs(c.y - b1Y) < 18;
+                      const placeBelow = isCloseToB1 && c.y >= b1Y && c.y + 16 < padT + plotH;
+                      const labelY = placeBelow ? c.y + 15 : Math.max(12, c.y - 9);
+                      return (
+                        <g key={`b2-${c.p.key}`} style={{ pointerEvents: 'none' }}>
+                          <circle
+                            cx={c.x}
+                            cy={c.y}
+                            r={hoveredLineIdx === idx ? '6.5' : '4.5'}
+                            fill="#2563eb"
+                            stroke="#ffffff"
+                            strokeWidth="1.8"
+                            style={{ transition: 'r 0.12s ease' }}
+                          />
+                          <text
+                            x={c.x}
+                            y={labelY}
+                            textAnchor="middle"
+                            fontSize="9.5"
+                            fontWeight="700"
+                            fill="#1d4ed8"
+                            stroke="#ffffff"
+                            strokeWidth="3"
+                            paintOrder="stroke"
+                          >
+                            {valLabel}
+                          </text>
+                        </g>
+                      );
+                    })}
 
                   {pts.map((p, idx) => {
                     const cx = getX(idx);
