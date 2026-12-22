@@ -30,14 +30,14 @@ export async function ensureTables(client) {
     `CREATE TABLE IF NOT EXISTS fertilizers (id TEXT PRIMARY KEY, name TEXT, priceBuy REAL, priceSell REAL, stock REAL, supplier TEXT, branch TEXT);`,
     `CREATE TABLE IF NOT EXISTS suppliers (id TEXT PRIMARY KEY, name TEXT, phone TEXT, address TEXT);`,
     `CREATE TABLE IF NOT EXISTS drivers (id TEXT PRIMARY KEY, name TEXT, phone TEXT, truckNumber TEXT, branch TEXT);`,
-    `CREATE TABLE IF NOT EXISTS kiosks (id TEXT PRIMARY KEY, code TEXT, name TEXT, owner TEXT, address TEXT, phone TEXT, branch TEXT);`,
+    `CREATE TABLE IF NOT EXISTS kiosks (id TEXT PRIMARY KEY, code TEXT, name TEXT, owner TEXT, address TEXT, district TEXT, village TEXT, phone TEXT, branch TEXT);`,
     `CREATE TABLE IF NOT EXISTS penebusan (id TEXT PRIMARY KEY, doNo TEXT, spjbNo TEXT, date TEXT, supplierId TEXT, supplierName TEXT, fertilizerId TEXT, fertilizerName TEXT, qtyTon REAL, pricePerTon REAL, totalAmount REAL, status TEXT, notes TEXT, branch TEXT);`,
     `CREATE TABLE IF NOT EXISTS do_expenses (id TEXT PRIMARY KEY, doNo TEXT, penebusanId TEXT, date TEXT, fertilizerId TEXT, fertilizerName TEXT, qtyTon REAL, driverName TEXT, vehiclePlate TEXT, targetWarehouse TEXT, status TEXT, notes TEXT, branch TEXT);`,
     `CREATE TABLE IF NOT EXISTS penyaluran (id TEXT PRIMARY KEY, penyaluranNo TEXT, nomorPenyaluran TEXT, sjNo TEXT, doRefId TEXT, doNo TEXT, date TEXT, kiosId TEXT, kiosName TEXT, fertilizerId TEXT, fertilizerName TEXT, qtyTon REAL, pricePerTon REAL, totalAmount REAL, dpAmount REAL, paymentStatus TEXT, driverName TEXT, vehiclePlate TEXT, deliveryStatus TEXT, notes TEXT, branch TEXT);`,
-    `CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, penyaluranId TEXT, doRefId TEXT, doNo TEXT, kiosName TEXT, date TEXT, amount REAL, paymentMethod TEXT, notes TEXT, branch TEXT);`,
-    `CREATE TABLE IF NOT EXISTS deposits (id TEXT PRIMARY KEY, kiosId TEXT, kiosName TEXT, date TEXT, amount REAL, notes TEXT, branch TEXT);`,
-    `CREATE TABLE IF NOT EXISTS kas_angkutan (id TEXT PRIMARY KEY, branch TEXT, date TEXT, doNo TEXT, penyaluranNo TEXT, kiosName TEXT, driverName TEXT, transactionType TEXT, description TEXT, amount REAL, adminFee REAL, mealFee REAL, palangFee REAL, solarFee REAL, driverWage REAL, overtimeFee REAL, helperFee REAL, otherFee REAL, notes TEXT);`,
-    `CREATE TABLE IF NOT EXISTS kas_umum (id TEXT PRIMARY KEY, branch TEXT, date TEXT, type TEXT, category TEXT, description TEXT, amount REAL, notes TEXT);`,
+    `CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, penyaluranId TEXT, doRefId TEXT, doNo TEXT, kiosName TEXT, date TEXT, inputTime TEXT, amount REAL, paymentMethod TEXT, notes TEXT, branch TEXT);`,
+    `CREATE TABLE IF NOT EXISTS deposits (id TEXT PRIMARY KEY, kiosId TEXT, kiosName TEXT, date TEXT, inputTime TEXT, amount REAL, notes TEXT, branch TEXT);`,
+    `CREATE TABLE IF NOT EXISTS kas_angkutan (id TEXT PRIMARY KEY, branch TEXT, date TEXT, inputTime TEXT, doNo TEXT, penyaluranNo TEXT, kiosName TEXT, driverName TEXT, transactionType TEXT, description TEXT, amount REAL, adminFee REAL, mealFee REAL, palangFee REAL, solarFee REAL, driverWage REAL, overtimeFee REAL, helperFee REAL, otherFee REAL, notes TEXT);`,
+    `CREATE TABLE IF NOT EXISTS kas_umum (id TEXT PRIMARY KEY, branch TEXT, date TEXT, inputTime TEXT, type TEXT, category TEXT, description TEXT, amount REAL, notes TEXT);`,
     `CREATE TABLE IF NOT EXISTS activity_logs (id TEXT PRIMARY KEY, timestamp TEXT, user TEXT, role TEXT, action TEXT, details TEXT);`,
   ];
   if (client.batch) {
@@ -47,21 +47,28 @@ export async function ensureTables(client) {
       await client.execute(sql);
     }
   }
+  await client.execute(`ALTER TABLE fertilizers ADD COLUMN hppAngkut REAL`).catch(() => {});
+  await client.execute(`ALTER TABLE kiosks ADD COLUMN district TEXT`).catch(() => {});
+  await client.execute(`ALTER TABLE kiosks ADD COLUMN village TEXT`).catch(() => {});
+  await client.execute(`ALTER TABLE payments ADD COLUMN inputTime TEXT`).catch(() => {});
+  await client.execute(`ALTER TABLE deposits ADD COLUMN inputTime TEXT`).catch(() => {});
+  await client.execute(`ALTER TABLE kas_angkutan ADD COLUMN inputTime TEXT`).catch(() => {});
+  await client.execute(`ALTER TABLE kas_umum ADD COLUMN inputTime TEXT`).catch(() => {});
 }
 
 export const TABLE_COLUMNS = {
   users: ['id', 'username', 'password', 'name', 'role', 'branch'],
-  fertilizers: ['id', 'name', 'priceBuy', 'priceSell', 'stock', 'supplier', 'branch'],
+  fertilizers: ['id', 'name', 'priceBuy', 'priceSell', 'hppAngkut', 'stock', 'supplier', 'branch'],
   suppliers: ['id', 'name', 'phone', 'address'],
   drivers: ['id', 'name', 'phone', 'truckNumber', 'branch'],
-  kiosks: ['id', 'code', 'name', 'owner', 'address', 'phone', 'branch'],
+  kiosks: ['id', 'code', 'name', 'owner', 'address', 'district', 'village', 'phone', 'branch'],
   penebusan: ['id', 'doNo', 'spjbNo', 'date', 'supplierId', 'supplierName', 'fertilizerId', 'fertilizerName', 'qtyTon', 'pricePerTon', 'totalAmount', 'status', 'notes', 'branch'],
   do_expenses: ['id', 'doNo', 'penebusanId', 'date', 'fertilizerId', 'fertilizerName', 'qtyTon', 'driverName', 'vehiclePlate', 'targetWarehouse', 'status', 'notes', 'branch'],
   penyaluran: ['id', 'penyaluranNo', 'nomorPenyaluran', 'sjNo', 'doRefId', 'doNo', 'date', 'kiosId', 'kiosName', 'fertilizerId', 'fertilizerName', 'qtyTon', 'pricePerTon', 'totalAmount', 'dpAmount', 'paymentStatus', 'driverName', 'vehiclePlate', 'deliveryStatus', 'notes', 'branch'],
-  payments: ['id', 'penyaluranId', 'doRefId', 'doNo', 'kiosName', 'date', 'amount', 'paymentMethod', 'notes', 'branch'],
-  deposits: ['id', 'kiosId', 'kiosName', 'date', 'amount', 'notes', 'branch'],
-  kas_angkutan: ['id', 'branch', 'date', 'doNo', 'penyaluranNo', 'kiosName', 'driverName', 'transactionType', 'description', 'amount', 'adminFee', 'mealFee', 'palangFee', 'solarFee', 'driverWage', 'overtimeFee', 'helperFee', 'otherFee', 'notes'],
-  kas_umum: ['id', 'branch', 'date', 'type', 'category', 'description', 'amount', 'notes'],
+  payments: ['id', 'penyaluranId', 'doRefId', 'doNo', 'kiosName', 'date', 'inputTime', 'amount', 'paymentMethod', 'notes', 'branch'],
+  deposits: ['id', 'kiosId', 'kiosName', 'date', 'inputTime', 'amount', 'notes', 'branch'],
+  kas_angkutan: ['id', 'branch', 'date', 'inputTime', 'doNo', 'penyaluranNo', 'kiosName', 'driverName', 'transactionType', 'description', 'amount', 'adminFee', 'mealFee', 'palangFee', 'solarFee', 'driverWage', 'overtimeFee', 'helperFee', 'otherFee', 'notes'],
+  kas_umum: ['id', 'branch', 'date', 'inputTime', 'type', 'category', 'description', 'amount', 'notes'],
   activity_logs: ['id', 'timestamp', 'user', 'role', 'action', 'details'],
 };
 
@@ -148,16 +155,20 @@ export async function syncData(env, fullData = {}, changedTables = null, canMana
 
   const syncAll = !Array.isArray(changedTables) || changedTables.length === 0;
 
-  if (canManageAdmin && (syncAll || changedTables.includes('settings')) && fullData.settings && typeof fullData.settings === 'object') {
+  if ((syncAll || changedTables.includes('settings')) && fullData.settings && typeof fullData.settings === 'object') {
     const settingStatements = [];
     for (const [key, value] of Object.entries(fullData.settings)) {
+      const isAllocationKey = key === 'allocationSheets' || key === 'allocationHistory';
+      if (!canManageAdmin && !isAllocationKey) continue;
       const valStr = typeof value === 'object' ? JSON.stringify(value) : String(value);
       settingStatements.push({
         sql: `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
         args: [key, valStr],
       });
     }
-    await executeChunk(client, settingStatements);
+    if (settingStatements.length > 0) {
+      await executeChunk(client, settingStatements);
+    }
   }
 
   const syncTable = async (tableName, items) => {

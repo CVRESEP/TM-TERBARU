@@ -1,4 +1,5 @@
 import React from 'react';
+import SearchableSelect from './SearchableSelect';
 
 export default function TablePagination({ 
   currentPage, 
@@ -56,26 +57,18 @@ export default function TablePagination({
         {setItemsPerPage && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span>Tampilkan:</span>
-            <select
+            <SearchableSelect
+              style={{ width: '115px' }}
+              triggerStyle={{ padding: '3px 8px', fontSize: '13px' }}
               value={itemsPerPage}
               onChange={(e) => setItemsPerPage(e.target.value)}
-              style={{
-                padding: '3px 8px',
-                fontSize: '13px',
-                borderRadius: '4px',
-                border: '1px solid var(--border-color)',
-                backgroundColor: '#fff',
-                color: '#374151',
-                cursor: 'pointer',
-                outline: 'none'
-              }}
             >
               <option value={10}>10 baris</option>
               <option value={25}>25 baris</option>
               <option value={50}>50 baris</option>
               <option value={100}>100 baris</option>
               <option value="all">Semua</option>
-            </select>
+            </SearchableSelect>
           </div>
         )}
       </div>

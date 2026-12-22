@@ -472,6 +472,8 @@ export function normalizeKiosks(rawList = []) {
       owner,
       phone: cleanStr(getField(item, ['phone', 'noHp', 'hp', 'telepon', 'NO HP', 'telp']), '-'),
       address,
+      district: cleanStr(kec || getField(item, ['district']), ''),
+      village: cleanStr(desa || getField(item, ['village', 'kelurahan', 'KELURAHAN']), ''),
       branch
     };
   });
@@ -494,6 +496,7 @@ export function normalizeFertilizers(rawList = []) {
       name,
       priceBuy: Number(getField(item, ['hargaBeli', 'priceBuy', 'HARGA BELI', 'beli']) || 0),
       priceSell: Number(getField(item, ['hargaJual', 'priceSell', 'HARGA JUAL', 'jual']) || 0),
+      hppAngkut: Number(getField(item, ['hppAngkut', 'tarifAngkut', 'biayaAngkut', 'HPP ANGKUT']) || 0),
       stock: Number(getField(item, ['stok', 'stock', 'STOK', 'qty']) || 0),
       supplier,
       branch

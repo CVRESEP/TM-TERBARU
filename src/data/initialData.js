@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   appSubtitle: 'Sistem Informasi Distribusi Pupuk Bersubsidi',
   branch1Name: 'Magetan',
   branch2Name: 'Sragen',
+  sessionIdleMinutes: 30,
   
   stage1Name: '1. Penebusan',
   stage2Name: '2. Pengeluaran DO',

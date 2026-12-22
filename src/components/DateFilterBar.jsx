@@ -1,4 +1,5 @@
 import React from 'react';
+import SearchableSelect from './SearchableSelect';
 
 /**
  * Helper untuk mencocokkan tanggal transaksi dengan filter tanggal
@@ -89,9 +90,9 @@ export default function DateFilterBar({ filterState, setFilterState }) {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: '#334155' }}>
         <span>Filter Tanggal:</span>
-        <select
-          className="filter-select"
-          style={{ fontWeight: 600, color: '#1e293b', padding: '4px 8px' }}
+        <SearchableSelect
+          style={{ width: '220px' }}
+          triggerStyle={{ fontWeight: 600, color: '#1e293b', padding: '4px 8px' }}
           value={mode}
           onChange={(e) => handleModeChange(e.target.value)}
         >
@@ -99,7 +100,7 @@ export default function DateFilterBar({ filterState, setFilterState }) {
           <option value="daily">1. Tanggal Terpilih (Harian)</option>
           <option value="range">2. Rentang Tanggal</option>
           <option value="monthYear">3. Bulan & Tahun</option>
-        </select>
+        </SearchableSelect>
       </div>
 
       {/* Mode 1: Harian */}
@@ -140,11 +141,11 @@ export default function DateFilterBar({ filterState, setFilterState }) {
 
       {/* Mode 3: Bulan & Tahun */}
       {mode === 'monthYear' && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           <span style={{ color: '#64748b' }}>Bulan:</span>
-          <select
-            className="filter-select"
-            style={{ padding: '4px 8px' }}
+          <SearchableSelect
+            style={{ width: '160px' }}
+            triggerStyle={{ padding: '4px 8px' }}
             value={filterState.month || ''}
             onChange={(e) => setFilterState(prev => ({ ...prev, month: e.target.value }))}
           >
@@ -152,12 +153,12 @@ export default function DateFilterBar({ filterState, setFilterState }) {
             {MONTH_NAMES.map(m => (
               <option key={m.val} value={m.val}>{m.name}</option>
             ))}
-          </select>
+          </SearchableSelect>
 
           <span style={{ color: '#64748b' }}>Tahun:</span>
-          <select
-            className="filter-select"
-            style={{ padding: '4px 8px' }}
+          <SearchableSelect
+            style={{ width: '140px' }}
+            triggerStyle={{ padding: '4px 8px' }}
             value={filterState.year || ''}
             onChange={(e) => setFilterState(prev => ({ ...prev, year: e.target.value }))}
           >
@@ -165,7 +166,7 @@ export default function DateFilterBar({ filterState, setFilterState }) {
             {YEARS.map(y => (
               <option key={y} value={y}>{y}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
       )}
 

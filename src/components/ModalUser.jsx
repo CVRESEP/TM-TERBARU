@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import SearchableSelect from './SearchableSelect';
 
 export default function ModalUser({ isOpen, onClose, onSave, editUser = null, existingUsers = [] }) {
   const [name, setName] = useState('');
@@ -116,21 +117,21 @@ export default function ModalUser({ isOpen, onClose, onSave, editUser = null, ex
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Role Akses *</label>
-                <select className="form-select" value={role} onChange={(e) => setRole(e.target.value)}>
+                <SearchableSelect value={role} onChange={(e) => setRole(e.target.value)}>
                   <option value="admin">Admin Cabang (Terkunci)</option>
                   <option value="manajer">Manajer (Semua Cabang)</option>
                   <option value="owner">Owner (Full Access)</option>
                   <option value="developer">Developer (System Dev)</option>
-                </select>
+                </SearchableSelect>
               </div>
 
               <div className="form-group">
                 <label className="form-label">Akses Cabang *</label>
                 {role === 'admin' ? (
-                  <select className="form-select" value={branch} onChange={(e) => setBranch(e.target.value)}>
+                  <SearchableSelect value={branch} onChange={(e) => setBranch(e.target.value)}>
                     <option value="Magetan">Magetan</option>
                     <option value="Sragen">Sragen</option>
-                  </select>
+                  </SearchableSelect>
                 ) : (
                   <input type="text" className="form-input" value="Semua Cabang (ALL)" disabled style={{ backgroundColor: '#f3f4f6' }} />
                 )}

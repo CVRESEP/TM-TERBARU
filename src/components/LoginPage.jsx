@@ -22,7 +22,7 @@ const TOP_NAV_INFO = {
   },
 };
 
-export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
+export default function LoginPage({ onLogin, usersList = DEFAULT_USERS, sessionMessage = '' }) {
   const [username, setUsername] = useState(() => localStorage.getItem(REMEMBER_USER_KEY) || '');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(() => Boolean(localStorage.getItem(REMEMBER_USER_KEY)));
@@ -304,6 +304,25 @@ export default function LoginPage({ onLogin, usersList = DEFAULT_USERS }) {
             >
               User Login
             </h1>
+
+        {sessionMessage && !error && (
+          <div
+            style={{
+              backgroundColor: 'rgba(217, 119, 6, 0.9)',
+              border: '1px solid rgba(253, 224, 71, 0.45)',
+              borderRadius: '6px',
+              padding: '9px 12px',
+              marginBottom: '18px',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              color: '#ffffff',
+              textAlign: 'center',
+              lineHeight: 1.4,
+            }}
+          >
+            {sessionMessage}
+          </div>
+        )}
 
         {error && (
           <div

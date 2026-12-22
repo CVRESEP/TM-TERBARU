@@ -4,6 +4,58 @@ import SearchableSelect from './SearchableSelect';
 import DateInputDdmmyyyy, { getTodayDdmmyyyy, isoToDdmmyyyy, parseDdmmyyyyToIso } from './DateInputDdmmyyyy';
 import { formatCurrencyInput, parseCurrencyInput } from '../utils/currency';
 
+const MAGETAN_VILLAGES_BY_KECAMATAN = {
+  Maospati: [
+    'Kel. Kraton',
+    'Kel. Maospati',
+    'Kel. Mranggen',
+    'Desa Gulun',
+    'Desa Klagen Gambiran',
+    'Desa Malang',
+    'Desa Ngujung',
+    'Desa Pandeyan',
+    'Desa Pesu',
+    'Desa Ronowijayan',
+    'Desa Sempol',
+    'Desa Sugihwaras',
+    'Desa Sumberejo',
+    'Desa Suratmajan',
+    'Desa Tanjungsepreh',
+  ],
+  Barat: [
+    'Kel. Mangge',
+    'Kel. Tebon',
+    'Desa Bangunasri',
+    'Desa Banjarejo',
+    'Desa Blaran',
+    'Desa Bogorejo',
+    'Desa Jonggrang',
+    'Desa Karangsono',
+    'Desa Klagen',
+    'Desa Manjung',
+    'Desa Ngumpul',
+    'Desa Panggung',
+    'Desa Purwodadi',
+    'Desa Rejomulyo',
+  ],
+  Karangrejo: [
+    'Kel. Karangrejo',
+    'Kel. Manisrejo',
+    'Desa Baluk',
+    'Desa Gandri',
+    'Desa Gebyok',
+    'Desa Gondang',
+    'Desa Grabahan',
+    'Desa Kauman',
+    'Desa Mantren',
+    'Desa Maron',
+    'Desa Patihan',
+    'Desa Pelem',
+    'Desa Prampelan',
+    'Desa Sambirembe',
+  ],
+};
+
 export default function ModalTransaction(props) {
   if (!props.isOpen) return null;
   return <ModalTransactionContent {...props} />;
@@ -53,6 +105,8 @@ function ModalTransactionContent({
   // Master data: Kios & Supplier
   const [kiosName, setKiosName] = useState(editData?.name || '');
   const [kiosOwner, setKiosOwner] = useState(editData?.owner || '');
+  const [kiosDistrict, setKiosDistrict] = useState(editData?.district || '');
+  const [kiosVillage, setKiosVillage] = useState(editData?.village || '');
   const [kiosAddress, setKiosAddress] = useState(editData?.address || '');
   const [kiosPhone, setKiosPhone] = useState(editData?.phone || '');
   const [supplierName, setSupplierName] = useState(editData?.name || '');
@@ -381,7 +435,13 @@ function ModalTransactionContent({
       onSave('kios', {
         id: editData?.id || `KS-${branch.toUpperCase()}-${Date.now().toString().slice(-4)}`,
         code: editData?.code || `Kios-${branch === 'Magetan' ? '3520' : '3314'}${Math.floor(100 + Math.random() * 900)}`,
-        name: kiosName, owner: kiosOwner, branch, address: kiosAddress, phone: kiosPhone
+        name: kiosName,
+        owner: kiosOwner,
+        branch,
+        district: kiosDistrict,
+        village: kiosVillage,
+        address: kiosAddress,
+        phone: kiosPhone
       }, Boolean(editData));
     } else if (formType === 'supplier') {
       onSave('supplier', {
@@ -455,7 +515,7 @@ function ModalTransactionContent({
                 </div>
                 <div className="form-group">
                   <label className="form-label">Supplier / Produsen:</label>
-                  <select className="form-select" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+                  <SearchableSelect value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
                     {(() => {
                       const selectedFertObj = fertilizers.find(f => f.id === fertilizerId);
                       const prodSupplier = selectedFertObj?.supplier || selectedFertObj?.supplierId || selectedFertObj?.supplierName;
@@ -465,16 +525,16 @@ function ModalTransactionContent({
                       }
                       return displaySuppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>);
                     })()}
-                  </select>
+                  </SearchableSelect>
                 </div>
               </div>
 
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Jenis Pupuk:</label>
-                  <select className="form-select" value={fertilizerId} onChange={(e) => setFertilizerId(e.target.value)}>
+                  <SearchableSelect value={fertilizerId} onChange={(e) => setFertilizerId(e.target.value)}>
                     {availableFertilizers.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Jumlah Penebusan (Ton):</label>
@@ -759,10 +819,10 @@ function ModalTransactionContent({
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Status Pembayaran:</label>
-                  <select className="form-select" value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
+                  <SearchableSelect value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
                     <option value="Lunas">Lunas (100% Terbayar)</option>
                     <option value="Tempo">Tempo / Utang Kios</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 {paymentStatus === 'Tempo' && (
@@ -782,15 +842,15 @@ function ModalTransactionContent({
               </div>
 
               <div className="form-group">
-                <label className="form-label">Pilih Supir & Armada Pengirim ({branch}):</label>
-                <select className="form-select" value={selectedDriverId} onChange={handleDriverSelectChange}>
+                <label className="form-label">Pilih Supir &amp; Armada Pengirim ({branch}):</label>
+                <SearchableSelect value={selectedDriverId} onChange={handleDriverSelectChange}>
                   {availableDrivers.map(d => (
                     <option key={d.id} value={d.id}>
                       {d.name} — Truk {d.vehiclePlate}
                     </option>
                   ))}
                   <option value="manual">+ Input Supir / Truk Manual</option>
-                </select>
+                </SearchableSelect>
               </div>
 
               {selectedDriverId === 'manual' && (
@@ -838,13 +898,91 @@ function ModalTransactionContent({
                   <input type="text" className="form-input" placeholder="Bpk. Sugeng" value={kiosOwner} onChange={(e) => setKiosOwner(e.target.value)} required />
                 </div>
               </div>
-              <div className="form-group">
-                <label className="form-label">Alamat:</label>
-                <input type="text" className="form-input" placeholder="Desa Barat, Kec. Maospati, Magetan" value={kiosAddress} onChange={(e) => setKiosAddress(e.target.value)} required />
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label">1. Kabupaten:</label>
+                  <SearchableSelect
+                    value={branch}
+                    disabled={isBranchLocked}
+                    onChange={(e) => {
+                      const nextBr = e.target.value;
+                      setBranch(nextBr);
+                      setKiosDistrict('');
+                      setKiosVillage('');
+                    }}
+                  >
+                    <option value="Magetan">Magetan</option>
+                    <option value="Sragen">Sragen</option>
+                  </SearchableSelect>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">2. Kecamatan:</label>
+                  {String(branch || '').toLowerCase() === 'magetan' ? (
+                    <SearchableSelect
+                      value={kiosDistrict}
+                      placeholder="-- Pilih Kecamatan --"
+                      onChange={(e) => {
+                        setKiosDistrict(e.target.value);
+                        setKiosVillage('');
+                      }}
+                      required
+                    >
+                      <option value="Maospati">Maospati</option>
+                      <option value="Barat">Barat</option>
+                      <option value="Karangrejo">Karangrejo</option>
+                    </SearchableSelect>
+                  ) : (
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="misal: Masaran"
+                      value={kiosDistrict}
+                      onChange={(e) => setKiosDistrict(e.target.value)}
+                      required
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label">3. Kelurahan / Desa:</label>
+                  {String(branch || '').toLowerCase() === 'magetan' && MAGETAN_VILLAGES_BY_KECAMATAN[kiosDistrict] ? (
+                    <SearchableSelect
+                      value={kiosVillage}
+                      placeholder="-- Pilih Kelurahan / Desa --"
+                      onChange={(e) => setKiosVillage(e.target.value)}
+                      required
+                    >
+                      {MAGETAN_VILLAGES_BY_KECAMATAN[kiosDistrict].map((v) => (
+                        <option key={v} value={v}>{v}</option>
+                      ))}
+                    </SearchableSelect>
+                  ) : (
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder={String(branch || '').toLowerCase() === 'magetan' ? 'Pilih kecamatan dulu...' : 'misal: Desa Suratmajan'}
+                      value={kiosVillage}
+                      onChange={(e) => setKiosVillage(e.target.value)}
+                      required
+                    />
+                  )}
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Telepon / WA:</label>
+                  <input type="text" className="form-input" placeholder="0812-3456-7890" value={kiosPhone} onChange={(e) => setKiosPhone(e.target.value)} required />
+                </div>
               </div>
               <div className="form-group">
-                <label className="form-label">Telepon / WA:</label>
-                <input type="text" className="form-input" placeholder="0812-3456-7890" value={kiosPhone} onChange={(e) => setKiosPhone(e.target.value)} required />
+                <label className="form-label">4. Alamat Lengkap:</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Jl. Raya Maospati No. 12, RT 02 / RW 01"
+                  value={kiosAddress}
+                  onChange={(e) => setKiosAddress(e.target.value)}
+                  required
+                />
               </div>
             </>)}
 

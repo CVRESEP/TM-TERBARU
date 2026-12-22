@@ -8,12 +8,14 @@ import PengeluaranDoView from './components/PengeluaranDoView';
 import PenyaluranKiosView from './components/PenyaluranKiosView';
 import PembayaranKiosView from './components/PembayaranKiosView';
 import StokMutasiView from './components/StokMutasiView';
+import AlokasiView from './components/AlokasiView';
 import MasterDataView from './components/MasterDataView';
 import LaporanView from './components/LaporanView';
 import SettingsView from './components/SettingsView';
 import DaftarProdukView from './components/DaftarProdukView';
 import KasAngkutanView from './components/KasAngkutanView';
 import KasUmumView from './components/KasUmumView';
+import EstimasiView from './components/EstimasiView';
 import ModalTransaction from './components/ModalTransaction';
 import PrintPreviewModal from './components/PrintPreviewModal';
 import ModalNotification from './components/ModalNotification';
@@ -75,12 +77,20 @@ import { getPenyaluranPaymentStats } from './utils/paymentStats';
 
 const LOCAL_STORAGE_KEY = 'tani_makmur_baru_db_clean_v6';
 const SESSION_KEY = 'tani_makmur_baru_session';
+const LAST_ACTIVITY_KEY = 'tani_makmur_last_activity';
+const LOGIN_AT_KEY = 'tani_makmur_login_at';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [justLoggedIn, setJustLoggedIn] = useState(false);
+  const [sessionExpiredMsg, setSessionExpiredMsg] = useState('');
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem('tani_makmur_last_tab') || 'dashboard');
+  const [activeReportTab, setActiveReportTab] = useState('harian');
+  const [activePembayaranTab, setActivePembayaranTab] = useState('tagihan_do');
+  const [activeMasterTab, setActiveMasterTab] = useState('kios');
+  const [activeAlokasiTab, setActiveAlokasiTab] = useState('alokasi');
   const [selectedBranch, setSelectedBranch] = useState('ALL');
+  const lastActivityAtRef = useRef(Date.now());
 
   useEffect(() => {
     if (!justLoggedIn) return;
@@ -297,8 +307,11 @@ export default function App() {
       }
     } catch (err) {
       if (err?.status === 401) {
+        setSessionExpiredMsg('Batas waktu sesi login Anda (8 jam) telah berakhir. Silakan login kembali.');
         setCurrentUser(null);
         sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(LAST_ACTIVITY_KEY);
+        sessionStorage.removeItem(LOGIN_AT_KEY);
         return;
       }
       console.warn(' [Realtime Turso] Gagal sinkronisasi:', err.message);
@@ -758,10 +771,72 @@ export default function App() {
     }
   };
 
+  // Batas waktu login otomatis (idle timeout) berdasarkan aktivitas pengguna
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const rawLimit = Number(settings?.sessionIdleMinutes ?? 30);
+    const idleLimitMinutes = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 30;
+    const idleLimitMs = idleLimitMinutes * 60 * 1000;
+
+    const savedLast = Number(sessionStorage.getItem(LAST_ACTIVITY_KEY) || 0);
+    if (savedLast > 0 && Date.now() - savedLast >= idleLimitMs) {
+      logoutViaApi();
+      setJustLoggedIn(false);
+      setCurrentUser(null);
+      sessionStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(LAST_ACTIVITY_KEY);
+      setSessionExpiredMsg(`Sesi login Anda berakhir karena tidak ada aktivitas selama ${idleLimitMinutes} menit. Silakan login kembali.`);
+      return;
+    }
+
+    lastActivityAtRef.current = Date.now();
+    sessionStorage.setItem(LAST_ACTIVITY_KEY, String(lastActivityAtRef.current));
+
+    let lastRecorded = lastActivityAtRef.current;
+    const markActivity = () => {
+      const now = Date.now();
+      lastActivityAtRef.current = now;
+      if (now - lastRecorded >= 5000) {
+        lastRecorded = now;
+        try {
+          sessionStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    const events = ['mousedown', 'keydown', 'touchstart', 'scroll', 'click'];
+    events.forEach((evt) => window.addEventListener(evt, markActivity, { passive: true }));
+
+    const timer = setInterval(() => {
+      if (Date.now() - lastActivityAtRef.current >= idleLimitMs) {
+        logoutViaApi();
+        setJustLoggedIn(false);
+        setCurrentUser(null);
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(LAST_ACTIVITY_KEY);
+        sessionStorage.removeItem(LOGIN_AT_KEY);
+        setSessionExpiredMsg(`Sesi login Anda berakhir karena tidak ada aktivitas selama ${idleLimitMinutes} menit. Silakan login kembali.`);
+      }
+    }, 15000);
+
+    return () => {
+      clearInterval(timer);
+      events.forEach((evt) => window.removeEventListener(evt, markActivity));
+    };
+  }, [currentUser, settings?.sessionIdleMinutes]);
+
   const handleLogin = (user) => {
+    setSessionExpiredMsg('');
     setJustLoggedIn(true);
     setCurrentUser(user);
+    const nowMs = Date.now();
+    lastActivityAtRef.current = nowMs;
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    sessionStorage.setItem(LAST_ACTIVITY_KEY, String(nowMs));
+    sessionStorage.setItem(LOGIN_AT_KEY, String(nowMs));
   };
 
   const handleLogout = () => {
@@ -772,9 +847,12 @@ export default function App() {
       confirmText: 'Ya, Keluar Akun',
       onConfirm: () => {
         logoutViaApi();
+        setSessionExpiredMsg('');
         setJustLoggedIn(false);
         setCurrentUser(null);
         sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(LAST_ACTIVITY_KEY);
+        sessionStorage.removeItem(LOGIN_AT_KEY);
         setActiveTab('dashboard');
         setConfirmConfig(null);
       }
@@ -1536,7 +1614,7 @@ export default function App() {
   };
 
   // Transfer Saldo Antar Kas Umum <-> Kas Angkutan
-  const handleTransferKas = async ({ from, to, amount, date, branch, notes }) => {
+  const handleTransferKas = async ({ from, to, amount, date, inputTime, branch, notes }) => {
     const numAmount = Number(amount);
     if (!numAmount || numAmount <= 0) {
       alert('Masukkan nominal transfer kas yang valid!');
@@ -1545,6 +1623,10 @@ export default function App() {
     const now = Date.now();
     const cleanBranch = branch || (selectedBranch !== 'ALL' ? selectedBranch : 'Magetan');
     const trfDate = date || new Date().toISOString().split('T')[0];
+    const nowObj = new Date();
+    const trfTime =
+      inputTime ||
+      `${String(nowObj.getHours()).padStart(2, '0')}:${String(nowObj.getMinutes()).padStart(2, '0')}:${String(nowObj.getSeconds()).padStart(2, '0')}`;
 
     setSyncModalState({
       isOpen: true,
@@ -1560,6 +1642,7 @@ export default function App() {
         id: `KU-TRF-${now}`,
         branch: cleanBranch,
         date: trfDate,
+        inputTime: trfTime,
         type: 'Pengeluaran',
         category: 'Transfer Kas',
         description: `Transfer Kas ke Kas Angkutan${notes ? ' (' + notes + ')' : ''}`,
@@ -1571,6 +1654,7 @@ export default function App() {
         id: `KA-TRF-${now}`,
         branch: cleanBranch,
         date: trfDate,
+        inputTime: trfTime,
         transactionType: 'Pemasukan',
         description: `Penerimaan Transfer dari Kas Umum Kantor${notes ? ' (' + notes + ')' : ''}`,
         amount: numAmount,
@@ -1617,6 +1701,7 @@ export default function App() {
         id: `KA-TRF-${now}`,
         branch: cleanBranch,
         date: trfDate,
+        inputTime: trfTime,
         transactionType: 'Pengeluaran',
         description: `Transfer Kas ke Kas Umum Kantor${notes ? ' (' + notes + ')' : ''}`,
         amount: numAmount,
@@ -1627,6 +1712,7 @@ export default function App() {
         id: `KU-TRF-${now}`,
         branch: cleanBranch,
         date: trfDate,
+        inputTime: trfTime,
         type: 'Pemasukan',
         category: 'Transfer Kas',
         description: `Penerimaan Transfer dari Kas Angkutan${notes ? ' (' + notes + ')' : ''}`,
@@ -2122,9 +2208,24 @@ export default function App() {
     );
   };
 
+  const handleSaveAllocations = (nextAllocationSheets, actionLabel = 'Simpan Data Alokasi', item = null, nextHistory = null) => {
+    const updatedSettings = {
+      ...settings,
+      allocationSheets: nextAllocationSheets,
+      ...(Array.isArray(nextHistory) ? { allocationHistory: nextHistory } : {}),
+    };
+    setSettings(updatedSettings);
+    logActionAndSave(
+      actionLabel,
+      item ? `${actionLabel}: ${item.year} (${item.branch}) - Total ${item.totalTon || 0} Ton` : actionLabel,
+      { newSet: updatedSettings },
+      { changedTables: ['settings', 'activity_logs'], showModal: true, title: 'Menyimpan Data Alokasi', message: 'Menyimpan data alokasi tahunan ke Cloud Database Turso...' }
+    );
+  };
+
   // ── SHOW LOGIN if not authenticated ──
   if (!currentUser) {
-    return <LoginPage usersList={usersList} onLogin={handleLogin} settings={settings} />;
+    return <LoginPage usersList={usersList} onLogin={handleLogin} settings={settings} sessionMessage={sessionExpiredMsg} />;
   }
 
   const filterByBranch = (list) => {
@@ -2138,6 +2239,9 @@ export default function App() {
     penyaluran: filterByBranch(penyaluranList).length,
     kios: filterByBranch(kiosks).length,
     fertilizers: filterByBranch(fertilizers).length,
+    alokasi: Object.values(settings?.allocationSheets || {}).filter(
+      (s) => selectedBranch === 'ALL' || !s?.branch || s.branch === selectedBranch
+    ).length,
   };
 
   return (
@@ -2174,6 +2278,14 @@ export default function App() {
       <TopNavbar 
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        activeReportTab={activeReportTab}
+        setActiveReportTab={setActiveReportTab}
+        activePembayaranTab={activePembayaranTab}
+        setActivePembayaranTab={setActivePembayaranTab}
+        activeMasterTab={activeMasterTab}
+        setActiveMasterTab={setActiveMasterTab}
+        activeAlokasiTab={activeAlokasiTab}
+        setActiveAlokasiTab={setActiveAlokasiTab}
         selectedBranch={selectedBranch}
         setSelectedBranch={handleSetBranch}
         onOpenNewTransaction={() => handleOpenNewTransaction('penebusan')}
@@ -2186,7 +2298,7 @@ export default function App() {
         onOpenProfile={() => setIsProfileModalOpen(true)}
       />
 
-      <main className="main-container">
+      <main key={activeTab} className="main-container">
         {activeTab === 'dashboard' && (
           <DashboardView 
             selectedBranch={selectedBranch} penebusanList={penebusanList}
@@ -2239,6 +2351,8 @@ export default function App() {
           <ErrorBoundary>
             <PembayaranKiosView 
               selectedBranch={selectedBranch}
+              activeTabSection={activePembayaranTab}
+              onChangeTabSection={setActivePembayaranTab}
               penyaluranList={penyaluranList}
               kiosks={kiosks}
               payments={payments}
@@ -2316,6 +2430,8 @@ export default function App() {
         {activeTab === 'master_data' && (
           <MasterDataView 
             selectedBranch={selectedBranch} kiosks={kiosks} suppliers={suppliers} drivers={drivers}
+            activeSection={activeMasterTab}
+            onChangeSection={setActiveMasterTab}
             penyaluranList={penyaluranList} payments={payments} deposits={deposits}
             onAddKios={() => handleOpenNewTransaction('kios')}
             onAddSupplier={() => handleOpenNewTransaction('supplier')}
@@ -2330,14 +2446,44 @@ export default function App() {
             onSyncData={handleManualSync}
           />
         )}
+        {activeTab === 'alokasi' && (
+          <AlokasiView
+            selectedBranch={selectedBranch}
+            activeSubTab={activeAlokasiTab}
+            settings={settings}
+            fertilizers={fertilizers}
+            kiosks={kiosks}
+            penebusanList={penebusanList}
+            penyaluranList={penyaluranList}
+            currentUser={currentUser}
+            onSaveAllocations={handleSaveAllocations}
+          />
+        )}
+        {activeTab === 'estimasi' && (
+          <EstimasiView
+            selectedBranch={selectedBranch}
+            settings={settings}
+            fertilizers={fertilizers}
+            penebusanList={penebusanList}
+            penyaluranList={penyaluranList}
+            kasAngkutanList={kasAngkutanList}
+            kasUmumList={kasUmumList}
+          />
+        )}
         {activeTab === 'laporan' && (
           <LaporanView 
             selectedBranch={selectedBranch} 
+            activeReport={activeReportTab}
             penebusanList={penebusanList}
             doList={doList} 
             penyaluranList={penyaluranList} 
             fertilizers={fertilizers}
             payments={payments}
+            kasAngkutanList={kasAngkutanList}
+            kasUmumList={kasUmumList}
+            kiosks={kiosks}
+            deposits={deposits}
+            settings={settings}
             onSyncData={handleManualSync}
           />
         )}

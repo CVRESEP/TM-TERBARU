@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { formatCurrencyInput, parseCurrencyInput, formatDateDisplay } from '../utils/currency';
+import { formatCurrencyInput, parseCurrencyInput, formatDateDisplay, getCurrentTimeHHMMSS } from '../utils/currency';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
 import { usePagination } from '../utils/usePagination';
@@ -8,6 +8,8 @@ import ImportModuleButton from './ImportModuleButton';
 import SearchableSelect from './SearchableSelect';
 import ModalKasPdfPreview from './ModalKasPdfPreview';
 import { buildKasReportData } from '../utils/exportKasPdf';
+import ExportMenuButton from './ExportMenuButton';
+import { exportRowsToCsv, exportRowsToExcel } from '../utils/exportHelper';
 
 const DEFAULT_ITEM_RATE = (rateVal = 0, defaultCalc = 'perTon', defaultCap = 8) => ({
   rate: rateVal,
@@ -86,6 +88,7 @@ export default function KasAngkutanView({
         to: 'kas_umum',
         amount: parsed,
         date: trfDate,
+        inputTime: getCurrentTimeHHMMSS(),
         branch: trfBranch,
         notes: trfNotes
       });
@@ -95,6 +98,7 @@ export default function KasAngkutanView({
 
   // Transport Rates Settings Modal State
   const [isRatesModalOpen, setIsRatesModalOpen] = useState(false);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [showRatesHistoryTab, setShowRatesHistoryTab] = useState(false);
   const [selectedRateBranch, setSelectedRateBranch] = useState('MAGETAN');
   const [ratesByBranch, setRatesByBranch] = useState(() => {
@@ -184,9 +188,12 @@ export default function KasAngkutanView({
                         (item.uraian || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchDate = matchesDateFilter(item.date, filterState);
     return matchBranch && matchSearch && matchDate;
-  });
+  }).map(item => ({
+    ...item,
+    sortTimestamp: `${item.date || ''} ${item.inputTime || '00:00:00'}`
+  }));
 
-  const { sorted, sortKey, sortDir, sortConfigs, thProps } = useSortableTable(filtered, 'date', 'desc');
+  const { sorted, sortKey, sortDir, sortConfigs, thProps } = useSortableTable(filtered, 'sortTimestamp', 'desc');
   const { currentPage, setCurrentPage, totalPages, paginatedData, itemsPerPage, setItemsPerPage } = usePagination(sorted, 10);
 
   const calcRawTotals = (items) => {
@@ -427,6 +434,7 @@ export default function KasAngkutanView({
       doNo,
       penyaluranNo,
       date,
+      inputTime: editingItem ? (editingItem.inputTime || getCurrentTimeHHMMSS()) : getCurrentTimeHHMMSS(),
       type,
       transactionType: type,
       kiosName,
@@ -499,53 +507,62 @@ export default function KasAngkutanView({
       <div className="page-header-box">
         <div>
           <h2 className="page-title">Kas Angkutan</h2>
-          <p className="page-desc">Otomatisasi pencatatan beban angkutan per penyaluran (Admin, Solar, Upah Sopir, Uang Makan, Palang, Lembur, Helper).</p>
+          <p className="page-desc">Pencatatan pemasukan &amp; biaya operasional angkutan.</p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
-          {/* Main Action Button */}
-          <button 
-            className="btn-primary" 
-            style={{ padding: '10px 20px', fontSize: '15px', fontWeight: 'bold' }} 
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="btn-primary"
             onClick={() => handleOpenModal()}
           >
             + Tambah Data Kas Angkutan
           </button>
-          
-          {/* Secondary Buttons Row */}
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            {onTransferKas && (
-              <button 
-                className="btn-primary" 
-                style={{ backgroundColor: '#2563eb', display: 'flex', alignItems: 'center', gap: '6px' }}
-                onClick={handleOpenTransfer}
-                title="Transfer saldo dari Kas Angkutan ke Kas Umum"
-              >
-                <span></span>
-                <span>Transfer ke Kas Umum</span>
-              </button>
-            )}
-            {onSyncData && (
-              <button 
-                type="button"
-                className="btn-secondary" 
-                style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0', fontWeight: 700 }}
-                onClick={() => onSyncData('Sinkronisasi Kas Angkutan')}
-                title="Sinkronkan data kas angkutan dengan database Turso"
-              >
-                 Sinkronkan Data
-              </button>
-            )}
-            <button className="btn-secondary" style={{ backgroundColor: '#fff', border: '1px solid #166534', color: '#166534', fontWeight: 700 }} onClick={() => setIsRatesModalOpen(true)}>
-              Pengaturan Tarif Biaya
-            </button>
-            {onImportModuleData && (
-              <ImportModuleButton moduleName="kas_angkutan"onImport={onImportModuleData} label="Import Kas Angkutan" />
-            )}
+          {onTransferKas && (
             <button
               type="button"
-              className="btn-secondary"
-              style={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', fontWeight: 700 }}
-              onClick={() => setPdfPreviewData(buildKasReportData({
+              className="btn-primary"
+              style={{ backgroundColor: '#2563eb' }}
+              onClick={handleOpenTransfer}
+              title="Transfer saldo dari Kas Angkutan ke Kas Umum"
+            >
+              Transfer ke Kas Umum
+            </button>
+          )}
+          <ExportMenuButton
+            label="Export Laporan"
+            buttonStyle={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca' }}
+            title="Export Laporan Kas Angkutan ke CSV, Excel, atau PDF"
+              onExportCsv={() => {
+                const rows = filtered.map((item) => ({
+                  Cabang: item.branch || '-',
+                  Tanggal: formatDateDisplay(item.date),
+                  'No. DO': item.doNo || '-',
+                  'No. Penyaluran': item.penyaluranNo || '-',
+                  Kios: item.kiosName || '-',
+                  Sopir: item.driverName || '-',
+                  Jenis: item.transactionType === 'Pemasukan' ? 'Pemasukan' : 'Pengeluaran',
+                  Uraian: item.description || '-',
+                  'Nominal (Rp)': Number(item.amount || 0),
+                  Catatan: item.notes || '-',
+                }));
+                exportRowsToCsv(rows, `Kas_Angkutan_${selectedBranch}_${new Date().toISOString().slice(0, 10)}`);
+              }}
+              onExportExcel={() => {
+                const rows = filtered.map((item) => ({
+                  Cabang: item.branch || '-',
+                  Tanggal: formatDateDisplay(item.date),
+                  'No. DO': item.doNo || '-',
+                  'No. Penyaluran': item.penyaluranNo || '-',
+                  Kios: item.kiosName || '-',
+                  Sopir: item.driverName || '-',
+                  Jenis: item.transactionType === 'Pemasukan' ? 'Pemasukan' : 'Pengeluaran',
+                  Uraian: item.description || '-',
+                  'Nominal (Rp)': Number(item.amount || 0),
+                  Catatan: item.notes || '-',
+                }));
+                exportRowsToExcel(rows, 'Kas_Angkutan', `Kas_Angkutan_${selectedBranch}_${new Date().toISOString().slice(0, 10)}`);
+              }}
+              onExportPdf={() => setPdfPreviewData(buildKasReportData({
                 mode: 'kas_angkutan',
                 items: filtered,
                 selectedBranch,
@@ -554,10 +571,63 @@ export default function KasAngkutanView({
                 searchTerm,
                 currentUser
               }))}
-              title="Export Laporan Keuangan Kas Angkutan ke PDF / Cetak"
+            />
+          <div style={{ position: 'relative', display: 'inline-block' }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setIsMoreMenuOpen((prev) => !prev)}
             >
-               Export PDF Laporan
+              <span>Menu Lainnya</span>
+              <span style={{ fontSize: '10px' }}>{isMoreMenuOpen ? '▴' : '▾'}</span>
             </button>
+            {isMoreMenuOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 4px)',
+                  minWidth: '210px',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '6px',
+                  boxShadow: '0 10px 25px rgba(15, 23, 42, 0.16)',
+                  zIndex: 1200,
+                  padding: '4px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    setIsRatesModalOpen(true);
+                  }}
+                  style={{ textAlign: 'left', padding: '8px 10px', border: 'none', background: 'transparent', borderRadius: '4px', fontSize: '12.5px', fontWeight: 600, color: '#166534', cursor: 'pointer' }}
+                >
+                  ⚙ Pengaturan Tarif Biaya
+                </button>
+                {onSyncData && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      onSyncData('Sinkronisasi Kas Angkutan');
+                    }}
+                    style={{ textAlign: 'left', padding: '8px 10px', border: 'none', background: 'transparent', borderRadius: '4px', fontSize: '12.5px', fontWeight: 600, color: '#15803d', cursor: 'pointer' }}
+                  >
+                    Sinkronkan Data
+                  </button>
+                )}
+                {onImportModuleData && (
+                  <div style={{ padding: '4px 6px' }}>
+                    <ImportModuleButton moduleName="kas_angkutan" onImport={onImportModuleData} label="Import Kas Angkutan" />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -639,7 +709,7 @@ export default function KasAngkutanView({
               </th>
               <th style={{ width: '45px' }} className="text-center">NO</th>
               <th {...thProps('kabupaten')} className="sortable-th text-center">Cabang <SortIcon colKey="kabupaten" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th {...thProps('date')} className="sortable-th text-center">Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('sortTimestamp')} className="sortable-th text-center">Tanggal &amp; Jam <SortIcon colKey="sortTimestamp" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('type')} className="sortable-th text-center">Tipe <SortIcon colKey="type" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>No. DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('penyaluranNo')} className="sortable-th">No. Penyaluran <SortIcon colKey="penyaluranNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
@@ -689,7 +759,9 @@ export default function KasAngkutanView({
                       {item.kabupaten || item.branch}
                     </span>
                   </td>
-                  <td className="text-center">{formatDateDisplay(item.date)}</td>
+                  <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
+                    {formatDateDisplay(item.date)}{item.inputTime ? `, ${item.inputTime}` : ''}
+                  </td>
                   <td className="text-center">
                     <span style={{
                       backgroundColor: isPemasukan ? '#dcfce7' : '#fee2e2',
@@ -775,16 +847,15 @@ export default function KasAngkutanView({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>KABUPATEN</label>
-                  <select 
-                    className="search-input" 
-                    style={{ width: '100%', textTransform: 'uppercase', fontWeight: 600, backgroundColor: isBranchLocked ? '#f3f4f6' : 'white', cursor: isBranchLocked ? 'not-allowed' : 'pointer' }} 
-                    value={kabupaten} 
+                  <SearchableSelect
+                    triggerStyle={{ textTransform: 'uppercase', fontWeight: 600 }}
+                    value={kabupaten}
                     onChange={(e) => setKabupaten(e.target.value)}
                     disabled={isBranchLocked}
                   >
                     <option value="MAGETAN">{settings.branch1Name || 'MAGETAN'}</option>
                     <option value="SRAGEN">{settings.branch2Name || 'SRAGEN'}</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>NO DO</label>
@@ -828,10 +899,10 @@ export default function KasAngkutanView({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>TIPE PENGELUARAN</label>
-                  <select className="search-input" style={{ width: '100%', fontWeight: 700 }} value={type} onChange={(e) => setType(e.target.value)}>
+                  <SearchableSelect triggerStyle={{ fontWeight: 700 }} value={type} onChange={(e) => setType(e.target.value)}>
                     <option value="PENGELUARAN">PENGELUARAN</option>
                     <option value="PEMASUKAN">PEMASUKAN / REIMBURSE</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>NAMA KIOS</label>

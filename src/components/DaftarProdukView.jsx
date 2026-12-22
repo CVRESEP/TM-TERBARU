@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import ModalPriceHistory from './ModalPriceHistory';
 import ImportModuleButton from './ImportModuleButton';
+import SearchableSelect from './SearchableSelect';
 import { formatCurrencyInput, parseCurrencyInput } from '../utils/currency';
 
 export default function DaftarProdukView({ 
@@ -24,6 +25,7 @@ export default function DaftarProdukView({
   const [supplier, setSupplier] = useState('PT PETROKIMIA GRESIK');
   const [buyPrice, setBuyPrice] = useState(2100000);
   const [sellPrice, setSellPrice] = useState(2250000);
+  const [hppAngkut, setHppAngkut] = useState(0);
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split('T')[0]);
   const [priceChangeNotes, setPriceChangeNotes] = useState('');
 
@@ -44,6 +46,7 @@ export default function DaftarProdukView({
     setSupplier('PT PETROKIMIA GRESIK');
     setBuyPrice(2100000);
     setSellPrice(2250000);
+    setHppAngkut(0);
     setEffectiveDate(new Date().toISOString().split('T')[0]);
     setPriceChangeNotes('');
     setIsModalOpen(true);
@@ -56,6 +59,7 @@ export default function DaftarProdukView({
     setSupplier(item.supplier || item.supplierName || 'PT PETROKIMIA GRESIK');
     setBuyPrice(item.buyPrice || item.priceBuy || item.defaultPriceTon || item.pricePerTon || 2100000);
     setSellPrice(item.sellPrice || item.priceSell || item.defaultPriceTon || item.pricePerTon || 2250000);
+    setHppAngkut(Number(item.hppAngkut || 0));
     setEffectiveDate(new Date().toISOString().split('T')[0]);
     setPriceChangeNotes('');
     setIsModalOpen(true);
@@ -65,6 +69,7 @@ export default function DaftarProdukView({
     e.preventDefault();
     const bPrice = Number(buyPrice);
     const sPrice = Number(sellPrice);
+    const aHpp = Number(hppAngkut) || 0;
 
     if (editingItem) {
       const prevBuy = editingItem.buyPrice || editingItem.priceBuy || editingItem.defaultPriceTon || 0;
@@ -93,6 +98,7 @@ export default function DaftarProdukView({
         priceBuy: bPrice,
         sellPrice: sPrice,
         priceSell: sPrice,
+        hppAngkut: aHpp,
         defaultPriceTon: sPrice,
         priceHistory: updatedHistory
       });
@@ -116,6 +122,7 @@ export default function DaftarProdukView({
         priceBuy: bPrice,
         sellPrice: sPrice,
         priceSell: sPrice,
+        hppAngkut: aHpp,
         defaultPriceTon: sPrice,
         priceHistory: initialHistory
       };
@@ -127,6 +134,7 @@ export default function DaftarProdukView({
     setBranch('ALL');
     setBuyPrice(2100000);
     setSellPrice(2250000);
+    setHppAngkut(0);
     setEffectiveDate(new Date().toISOString().split('T')[0]);
     setPriceChangeNotes('');
   };
@@ -151,36 +159,27 @@ export default function DaftarProdukView({
     <div>
       <div className="page-header-box">
         <div>
-          <h2 className="page-title">Master Daftar Produk & Harga Pupuk</h2>
-          <p className="page-desc">Kelola patokan <strong>Harga Beli (Penebusan)</strong> dari supplier dan <strong>Harga Jual (Penyaluran)</strong> per cabang.</p>
+          <h2 className="page-title">Daftar Produk &amp; HPP</h2>
+          <p className="page-desc">Harga beli, HPP angkut, dan harga jual per cabang.</p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
-          {/* Main Action Button */}
-          <button 
-            className="btn-primary" 
-            style={{ padding: '10px 20px', fontSize: '15px', fontWeight: 'bold' }} 
-            onClick={handleOpenAdd}
-          >
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <button type="button" className="btn-primary" onClick={handleOpenAdd}>
             + Tambah Produk Baru
           </button>
-          
-          {/* Secondary Buttons Row */}
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            {onSyncData && (
-              <button 
-                type="button"
-                className="btn-secondary" 
-                style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0', fontWeight: 700 }}
-                onClick={() => onSyncData('Sinkronisasi Produk Pupuk')}
-                title="Sinkronkan data master pupuk dengan database Turso"
-              >
-                 Sinkronkan Data
-              </button>
-            )}
-            {onImportModuleData && (
-              <ImportModuleButton moduleName="fertilizers"onImport={onImportModuleData} label="Import Produk" />
-            )}
-          </div>
+          {onSyncData && (
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0' }}
+              onClick={() => onSyncData('Sinkronisasi Produk Pupuk')}
+              title="Sinkronkan data master pupuk dengan database Turso"
+            >
+              Sinkronkan Data
+            </button>
+          )}
+          {onImportModuleData && (
+            <ImportModuleButton moduleName="fertilizers" onImport={onImportModuleData} label="Import Produk" />
+          )}
         </div>
       </div>
 
@@ -190,7 +189,7 @@ export default function DaftarProdukView({
             type="text" 
             placeholder="Cari nama produk / supplier..." 
             className="search-input" 
-            style={{ width: '280px' }}
+            style={{ width: '380px', maxWidth: '100%' }}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -214,7 +213,10 @@ export default function DaftarProdukView({
               <th>KABUPATEN ↑↓</th>
               <th>SUPPLIER ↑↓</th>
               <th style={{ textAlign: 'right' }}>HARGA BELI ↑↓</th>
+              <th style={{ textAlign: 'right' }}>HPP ANGKUT / TON</th>
+              <th style={{ textAlign: 'right' }}>HPP TOTAL / TON</th>
               <th style={{ textAlign: 'right' }}>HARGA JUAL ↑↓</th>
+              <th style={{ textAlign: 'right' }}>MARGIN BERSIH / TON</th>
               <th style={{ textAlign: 'center', width: '120px' }}>AKSI</th>
             </tr>
           </thead>
@@ -222,6 +224,9 @@ export default function DaftarProdukView({
             {filtered.map((item, idx) => {
               const bPrice = Number(item.buyPrice || item.priceBuy || item.defaultPriceTon || item.pricePerTon || 0);
               const sPrice = Number(item.sellPrice || item.priceSell || item.defaultPriceTon || item.pricePerTon || 0);
+              const aHpp = Number(item.hppAngkut || 0);
+              const hppTotal = bPrice + aHpp;
+              const marginNet = sPrice - hppTotal;
               const prodName = item.name || item.fertilizerName || item.pupukName || item.id;
               const supplierName = item.supplier || item.supplierName || 'PT PETROKIMIA GRESIK';
               const itemBranch = (item.branch || 'MAGETAN').toUpperCase();
@@ -263,8 +268,17 @@ export default function DaftarProdukView({
                   <td style={{ fontWeight: 700, color: '#111827', textAlign: 'right' }}>
                     Rp {bPrice.toLocaleString('id-ID')}
                   </td>
+                  <td style={{ fontWeight: 700, color: '#b45309', textAlign: 'right' }}>
+                    Rp {aHpp.toLocaleString('id-ID')}
+                  </td>
+                  <td style={{ fontWeight: 800, color: '#1d4ed8', textAlign: 'right', backgroundColor: '#f8fafc' }}>
+                    Rp {hppTotal.toLocaleString('id-ID')}
+                  </td>
                   <td style={{ fontWeight: 800, color: '#111827', textAlign: 'right' }}>
                     Rp {sPrice.toLocaleString('id-ID')}
+                  </td>
+                  <td style={{ fontWeight: 800, color: marginNet >= 0 ? '#15803d' : '#dc2626', textAlign: 'right' }}>
+                    Rp {marginNet.toLocaleString('id-ID')}
                   </td>
                   <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
@@ -297,7 +311,7 @@ export default function DaftarProdukView({
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
+                <td colSpan={11} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
                   Tidak ada produk pupuk yang sesuai.
                 </td>
               </tr>
@@ -332,17 +346,15 @@ export default function DaftarProdukView({
                   </div>
                   <div className="form-group">
                     <label className="form-label">Cabang Operasional:</label>
-                    <select
-                      className="form-select"
+                    <SearchableSelect
                       value={isBranchLocked ? selectedBranch : branch}
                       onChange={(e) => !isBranchLocked && setBranch(e.target.value)}
                       disabled={isBranchLocked}
-                      style={{ backgroundColor: isBranchLocked ? '#f3f4f6' : 'white', cursor: isBranchLocked ? 'not-allowed' : 'pointer' }}
                     >
                       <option value="ALL">Semua Cabang (Global)</option>
                       <option value={settings.branch1Name || 'Magetan'}>{settings.branch1Name || 'Magetan'}</option>
                       <option value={settings.branch2Name || 'Sragen'}>{settings.branch2Name || 'Sragen'}</option>
-                    </select>
+                    </SearchableSelect>
                     {isBranchLocked && <small style={{ color: '#dc2626', fontSize: '10px' }}>Terkunci ke cabang akun Anda ({selectedBranch}).</small>}
                   </div>
                 </div>
@@ -387,6 +399,31 @@ export default function DaftarProdukView({
                       required 
                     />
                     <small style={{ color: '#6b7280' }}>Harga penagihan ke Kios Pengecer.</small>
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label" style={{ color: '#b45309', fontWeight: 700 }}>
+                      Biaya Angkutan / HPP Tambahan per Ton (Rp):
+                    </label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={formatCurrencyInput(hppAngkut)}
+                      onChange={(e) => setHppAngkut(parseCurrencyInput(e.target.value))}
+                      placeholder="misal: 75.000"
+                    />
+                    <small style={{ color: '#6b7280' }}>Patokan ongkos angkut pemerintah per ton untuk perhitungan HPP Produk.</small>
+                  </div>
+                  <div className="form-group" style={{ backgroundColor: '#f8fafc', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>Ringkasan HPP &amp; Margin / Ton:</div>
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#1d4ed8', marginTop: '4px' }}>
+                      HPP Total: Rp {((Number(buyPrice) || 0) + (Number(hppAngkut) || 0)).toLocaleString('id-ID')}
+                    </div>
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: ((Number(sellPrice) || 0) - ((Number(buyPrice) || 0) + (Number(hppAngkut) || 0))) >= 0 ? '#15803d' : '#dc2626', marginTop: '2px' }}>
+                      Margin Bersih: Rp {((Number(sellPrice) || 0) - ((Number(buyPrice) || 0) + (Number(hppAngkut) || 0))).toLocaleString('id-ID')}
+                    </div>
                   </div>
                 </div>
 

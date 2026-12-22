@@ -1,5 +1,5 @@
 const COOKIE_NAME = 'tmb_session';
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 jam batas sesi server
 
 function getSecret(env) {
   return env.SESSION_SECRET || env.TURSO_AUTH_TOKEN || '';

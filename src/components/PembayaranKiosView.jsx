@@ -3,7 +3,7 @@ import ModalKiosHistory from './ModalKiosHistory';
 import ModalDetailTransaksi from './ModalDetailTransaksi';
 import TablePagination from './TablePagination';
 import SearchableSelect from './SearchableSelect';
-import { formatCurrencyInput, parseCurrencyInput, formatDateDisplay } from '../utils/currency';
+import { formatCurrencyInput, parseCurrencyInput, formatDateDisplay, getCurrentTimeHHMMSS } from '../utils/currency';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
 import { usePagination } from '../utils/usePagination';
@@ -14,9 +14,13 @@ import { useResizableColumns } from '../utils/useResizableColumns';
 import DateInputDdmmyyyy, { getTodayDdmmyyyy, isoToDdmmyyyy, parseDdmmyyyyToIso } from './DateInputDdmmyyyy';
 import ModalPembayaranPdfPreview from './ModalPembayaranPdfPreview';
 import { buildPembayaranReportData } from '../utils/exportPembayaranPdf';
+import ExportMenuButton from './ExportMenuButton';
+import { exportRowsToCsv, exportRowsToExcel } from '../utils/exportHelper';
 
 export default function PembayaranKiosView({
   selectedBranch = 'ALL',
+  activeTabSection: activeTabSectionProp,
+  onChangeTabSection,
   penyaluranList = [],
   kiosks = [],
   payments = [],
@@ -34,7 +38,12 @@ export default function PembayaranKiosView({
   onSyncPaymentStatus,
   currentUser
 }) {
-  const [activeTabSection, setActiveTabSection] = useState('tagihan_do'); // 'tagihan_do' | 'rekap_kios' | 'riwayat'
+  const [localTabSection, setLocalTabSection] = useState('tagihan_do'); // 'tagihan_do' | 'rekap_kios' | 'riwayat'
+  const activeTabSection = activeTabSectionProp || localTabSection;
+  const setActiveTabSection = (nextTab) => {
+    if (onChangeTabSection) onChangeTabSection(nextTab);
+    else setLocalTabSection(nextTab);
+  };
   const rekapCols = useResizableColumns('tmb_col_widths_rekap_kios');
   const tagihanCols = useResizableColumns('tmb_col_widths_tagihan_do');
   const riwayatCols = useResizableColumns('tmb_col_widths_riwayat_kios');
@@ -99,6 +108,8 @@ export default function PembayaranKiosView({
   // Modal States
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+  const [isDepositSettingsModalOpen, setIsDepositSettingsModalOpen] = useState(false);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
   // Form Payment States
   const [payKiosId, setPayKiosId] = useState('');
@@ -138,6 +149,7 @@ export default function PembayaranKiosView({
       ...editingLog,
       amount: Number(editLogAmount),
       date: editLogDate,
+      inputTime: editingLog.inputTime || getCurrentTimeHHMMSS(),
       method: editLogMethod,
       paymentMethod: editLogMethod,
       notes: editLogNotes
@@ -324,10 +336,13 @@ export default function PembayaranKiosView({
                           (log.kiosName || '').toLowerCase().includes(searchTerm.toLowerCase());
       const matchDate = matchesDateFilter(log.date, filterStateRiwayat);
       return matchBranch && matchKios && matchSearch && matchDate;
-    });
+    }).map(log => ({
+      ...log,
+      sortTimestamp: `${log.date || ''} ${log.inputTime || '00:00:00'}`
+    }));
   }, [payments, deposits, penyaluranList, filterStateRiwayat, selectedBranch, selectedKiosId, searchTerm]);
 
-  const { sorted: sortedRiwayat, sortKey: sortKeyRiwayat, sortDir: sortDirRiwayat, sortConfigs: sortConfigsRiwayat, thProps: thRiwayat } = useSortableTable(riwayatLogs, 'date', 'desc');
+  const { sorted: sortedRiwayat, sortKey: sortKeyRiwayat, sortDir: sortDirRiwayat, sortConfigs: sortConfigsRiwayat, thProps: thRiwayat } = useSortableTable(riwayatLogs, 'sortTimestamp', 'desc');
 
   const { currentPage: pageKios, setCurrentPage: setPageKios, totalPages: totalKios, paginatedData: paginatedKios, itemsPerPage: limitKios, setItemsPerPage: setLimitKios } = usePagination(filteredKiosks, 10);
   const { currentPage: pageTagihan, setCurrentPage: setPageTagihan, totalPages: totalTagihan, paginatedData: paginatedTagihan, itemsPerPage: limitTagihan, setItemsPerPage: setLimitTagihan } = usePagination(sortedTagihan, 10);
@@ -388,6 +403,7 @@ export default function PembayaranKiosView({
         onAddPayment({
           id: `PAY-DEP-${Date.now()}`,
           date: isoPayDate,
+          inputTime: getCurrentTimeHHMMSS(),
           branch: paymentBranch,
           kiosId: payKiosId,
           kiosName: selectedKios?.name || selectedPenyaluran?.kiosName || '-',
@@ -416,6 +432,7 @@ export default function PembayaranKiosView({
         onAddPayment({
           id: `PAY-${Date.now()}`,
           date: isoPayDate,
+          inputTime: getCurrentTimeHHMMSS(),
           branch: paymentBranch,
           kiosId: payKiosId,
           kiosName: selectedKios?.name || selectedPenyaluran?.kiosName || '-',
@@ -431,6 +448,7 @@ export default function PembayaranKiosView({
       const paymentRecord = {
         id: `PAY-${Date.now()}`,
         date: isoPayDate,
+        inputTime: getCurrentTimeHHMMSS(),
         branch: paymentBranch,
         kiosId: payKiosId,
         kiosName: selectedKios?.name || selectedPenyaluran?.kiosName || '-',
@@ -455,6 +473,7 @@ export default function PembayaranKiosView({
     const depositRecord = {
       id: `DEP-${Date.now()}`,
       date: depDate,
+      inputTime: getCurrentTimeHHMMSS(),
       branch: depositBranch,
       kiosId: depKiosId,
       kiosName: selectedKios?.name || '-',
@@ -472,61 +491,125 @@ export default function PembayaranKiosView({
       {/* Header Info */}
       <div className="page-header-box">
         <div>
-          <h2 className="page-title">Pencatatan & Rekap Pembayaran Kios</h2>
-          <p className="page-desc">Monitoring otomatis Kekurangan Pembayaran, Pelunasan Tagihan, dan Aksi Deposit <strong>Per Kios</strong>.</p>
+          <h2 className="page-title">Pembayaran Kios</h2>
+          <p className="page-desc">Monitoring tagihan, pelunasan, dan deposit per kios.</p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
-          {/* Main Action Buttons */}
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button 
-              className="btn-primary" 
-              style={{ backgroundColor: '#15803d', padding: '10px 20px', fontSize: '15px', fontWeight: 'bold' }} 
-              onClick={() => handleOpenPayment()}
-            >
-              + Terima Pelunasan
-            </button>
-            <button 
-              className="btn-primary" 
-              style={{ backgroundColor: '#1d4ed8', padding: '10px 20px', fontSize: '15px', fontWeight: 'bold' }} 
-              onClick={() => handleOpenDeposit()}
-            >
-              + Catat Deposit Kios
-            </button>
-          </div>
-
-          {/* Secondary Buttons Row */}
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            {onNavigate && (
-              <>
-                <button className="btn-secondary" onClick={() => onNavigate('penyaluran_kios')}>
-                  ← Ke Penyaluran Kios
-                </button>
-                <button className="btn-secondary" onClick={() => onNavigate('dashboard')}>
-                  Dashboard
-                </button>
-                <button className="btn-primary" style={{ backgroundColor: '#475569' }} onClick={() => onNavigate('laporan')}>
-                  Lanjut ke Laporan & Cetak →
-                </button>
-              </>
-            )}
-            {onImportModuleData && (
-              <ImportModuleButton moduleName="payments"onImport={onImportModuleData} label="Import Pembayaran" />
-            )}
-            {onSyncPaymentStatus && (
-              <button 
-                className="btn-secondary" 
-                style={{ backgroundColor: '#0284c7', color: '#fff', border: 'none', fontWeight: 600 }}
-                onClick={() => onSyncPaymentStatus()}
-                title="Sinkronkan kalkulasi pembayaran seluruh penyaluran ke database Turso"
-              >
-                 Sinkronkan Pembayaran
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', fontWeight: 700 }}
-              onClick={() => {
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ backgroundColor: '#15803d', height: '36px', padding: '0 14px', fontSize: '12.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}
+            onClick={() => handleOpenPayment()}
+          >
+            + Terima Pelunasan
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ backgroundColor: '#1d4ed8', height: '36px', padding: '0 14px', fontSize: '12.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}
+            onClick={() => handleOpenDeposit()}
+          >
+            + Catat Deposit Kios
+          </button>
+          <ExportMenuButton
+            label="Export Laporan"
+            buttonStyle={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', height: '36px', padding: '0 14px', fontSize: '12.5px', fontWeight: 700 }}
+            title="Export Laporan Pembayaran Kios (sesuai tab & filter aktif) ke CSV, Excel, atau PDF"
+              onExportCsv={() => {
+                const todayStr = new Date().toISOString().slice(0, 10);
+                let rows = [];
+                if (activeTabSection === 'rekap_kios') {
+                  const targetKiosksForExport = selectedKiosId === 'ALL'
+                    ? filteredKiosks
+                    : filteredKiosks.filter(k => k && k.id === selectedKiosId);
+                  rows = targetKiosksForExport.map(kios => {
+                    const kiosSalur = (penyaluranList || []).filter(p => matchKiosObject(p, kios) && matchesDateFilter(p.date, filterStateRekap));
+                    const tagihanTotal = kiosSalur.reduce((s, p) => s + Number(p?.totalAmount || 0), 0);
+                    const terbayarTotal = kiosSalur.reduce((s, p) => s + getPenyaluranPaymentStats(p).terbayar, 0);
+                    const kekuranganPembayaran = kiosSalur.reduce((s, p) => s + getPenyaluranPaymentStats(p).sisa, 0);
+                    const depositTotal = getKiosDepositSum(kios.id);
+                    const netKekurangan = isKiosDeductEnabled(kios.id) ? Math.max(0, kekuranganPembayaran - depositTotal) : kekuranganPembayaran;
+                    return {
+                      Cabang: kios.branch || '-',
+                      'Nama Kios': kios.name,
+                      'Total Tagihan': tagihanTotal,
+                      'Sudah Dibayar': terbayarTotal,
+                      'Sisa Piutang': kekuranganPembayaran,
+                      'Deposit Kios': depositTotal,
+                      'Netto Kekurangan': netKekurangan,
+                    };
+                  });
+                } else if (activeTabSection === 'riwayat') {
+                  rows = riwayatLogs.map(r => ({
+                    Cabang: r.branch || '-',
+                    Tanggal: formatDateDisplay(r.date),
+                    Kios: r.kiosName || '-',
+                    Jenis: r.logType || '-',
+                    Keterangan: r.notes || r.method || '-',
+                    'Nominal (Rp)': Number(r.amount || 0),
+                  }));
+                } else {
+                  rows = filteredPenyaluran.map(i => ({
+                    Cabang: i.branch || '-',
+                    Tanggal: formatDateDisplay(i.date),
+                    'No. SJ': i.sjNo || '-',
+                    Kios: i.kiosName || '-',
+                    Pupuk: i.fertilizerName || '-',
+                    'Qty (Ton)': Number(i.qtyTon || 0),
+                    'Total Tagihan': Number(i.totalAmount || 0),
+                    Status: getPenyaluranPaymentStats(i).statusDisplay,
+                  }));
+                }
+                exportRowsToCsv(rows, `Pembayaran_Kios_${activeTabSection}_${selectedBranch}_${todayStr}`);
+              }}
+              onExportExcel={() => {
+                const todayStr = new Date().toISOString().slice(0, 10);
+                let rows = [];
+                if (activeTabSection === 'rekap_kios') {
+                  const targetKiosksForExport = selectedKiosId === 'ALL'
+                    ? filteredKiosks
+                    : filteredKiosks.filter(k => k && k.id === selectedKiosId);
+                  rows = targetKiosksForExport.map(kios => {
+                    const kiosSalur = (penyaluranList || []).filter(p => matchKiosObject(p, kios) && matchesDateFilter(p.date, filterStateRekap));
+                    const tagihanTotal = kiosSalur.reduce((s, p) => s + Number(p?.totalAmount || 0), 0);
+                    const terbayarTotal = kiosSalur.reduce((s, p) => s + getPenyaluranPaymentStats(p).terbayar, 0);
+                    const kekuranganPembayaran = kiosSalur.reduce((s, p) => s + getPenyaluranPaymentStats(p).sisa, 0);
+                    const depositTotal = getKiosDepositSum(kios.id);
+                    const netKekurangan = isKiosDeductEnabled(kios.id) ? Math.max(0, kekuranganPembayaran - depositTotal) : kekuranganPembayaran;
+                    return {
+                      Cabang: kios.branch || '-',
+                      'Nama Kios': kios.name,
+                      'Total Tagihan': tagihanTotal,
+                      'Sudah Dibayar': terbayarTotal,
+                      'Sisa Piutang': kekuranganPembayaran,
+                      'Deposit Kios': depositTotal,
+                      'Netto Kekurangan': netKekurangan,
+                    };
+                  });
+                } else if (activeTabSection === 'riwayat') {
+                  rows = riwayatLogs.map(r => ({
+                    Cabang: r.branch || '-',
+                    Tanggal: formatDateDisplay(r.date),
+                    Kios: r.kiosName || '-',
+                    Jenis: r.logType || '-',
+                    Keterangan: r.notes || r.method || '-',
+                    'Nominal (Rp)': Number(r.amount || 0),
+                  }));
+                } else {
+                  rows = filteredPenyaluran.map(i => ({
+                    Cabang: i.branch || '-',
+                    Tanggal: formatDateDisplay(i.date),
+                    'No. SJ': i.sjNo || '-',
+                    Kios: i.kiosName || '-',
+                    Pupuk: i.fertilizerName || '-',
+                    'Qty (Ton)': Number(i.qtyTon || 0),
+                    'Total Tagihan': Number(i.totalAmount || 0),
+                    Status: getPenyaluranPaymentStats(i).statusDisplay,
+                  }));
+                }
+                exportRowsToExcel(rows, `Pembayaran_${activeTabSection}`, `Pembayaran_Kios_${activeTabSection}_${selectedBranch}_${todayStr}`);
+              }}
+              onExportPdf={() => {
                 const selectedKiosObj = selectedKiosId !== 'ALL' ? (kiosks || []).find(k => k && k.id === selectedKiosId) : null;
                 const selectedKiosName = selectedKiosObj ? selectedKiosObj.name : 'Semua Kios';
                 const targetKiosksForExport = selectedKiosId === 'ALL'
@@ -575,57 +658,92 @@ export default function PembayaranKiosView({
                   riwayatItems: riwayatLogs,
                 }));
               }}
-              title="Export Laporan Pembayaran Kios (sesuai tab & filter aktif) ke PDF"
+            />
+
+          <div style={{ position: 'relative', display: 'inline-block' }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ height: '36px', padding: '0 14px', fontSize: '12.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              onClick={() => setIsMoreMenuOpen((prev) => !prev)}
             >
-              Export PDF Laporan
+              <span>Menu Lainnya</span>
+              <span style={{ fontSize: '10px' }}>{isMoreMenuOpen ? '▴' : '▾'}</span>
             </button>
-          </div>
-        </div>
-      </div>
 
-      {/* BANNER KONTROL MASSAL PERHITUNGAN DEPOSIT PER KIOS */}
-      <div style={{
-        backgroundColor: '#f8fafc',
-        border: '1.5px solid #cbd5e1',
-        borderRadius: '8px',
-        padding: '12px 16px',
-        marginBottom: '14px',
-        display: 'flex',
-        alignItems: 'center',
-        justify: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '14px', color: '#1e293b' }}>
-              Pengaturan Perhitungan Deposit Kios: <span style={{ color: '#15803d' }}>Bisa Diatur Independen Per Kios</span>
-            </div>
-            <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
-              Kekurangan Murni Semua Kios: <strong>{formatRp(totalPiutangTempoSemua)}</strong> &nbsp;|&nbsp;
-              Total Saldo Deposit: <strong>{formatRp(totalDepositSemua)}</strong> &nbsp;➔&nbsp;
-              Net Sisa Kekurangan Gabungan: <strong style={{ color: '#ea580c' }}>{formatRp(totalNetKekuranganSemua)}</strong>
-            </div>
+            {isMoreMenuOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 4px)',
+                  minWidth: '215px',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '6px',
+                  boxShadow: '0 10px 25px rgba(15, 23, 42, 0.16)',
+                  zIndex: 1200,
+                  padding: '4px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    setIsDepositSettingsModalOpen(true);
+                  }}
+                  style={{ textAlign: 'left', padding: '8px 10px', border: 'none', background: 'transparent', borderRadius: '4px', fontSize: '12.5px', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}
+                >
+                  ⚙ Pengaturan Deposit
+                </button>
+                {onSyncPaymentStatus && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      onSyncPaymentStatus();
+                    }}
+                    style={{ textAlign: 'left', padding: '8px 10px', border: 'none', background: 'transparent', borderRadius: '4px', fontSize: '12.5px', fontWeight: 600, color: '#0284c7', cursor: 'pointer' }}
+                  >
+                    Sinkronkan Pembayaran
+                  </button>
+                )}
+                {onImportModuleData && (
+                  <div style={{ padding: '4px 6px' }}>
+                    <ImportModuleButton moduleName="payments" onImport={onImportModuleData} label="Import Pembayaran" />
+                  </div>
+                )}
+                {onNavigate && (
+                  <>
+                    <div style={{ borderTop: '1px solid #e2e8f0', margin: '3px 0' }} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onNavigate('penyaluran_kios');
+                      }}
+                      style={{ textAlign: 'left', padding: '7px 10px', border: 'none', background: 'transparent', borderRadius: '4px', fontSize: '12px', fontWeight: 600, color: '#475569', cursor: 'pointer' }}
+                    >
+                      ← Ke Penyaluran Kios
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onNavigate('laporan');
+                      }}
+                      style={{ textAlign: 'left', padding: '7px 10px', border: 'none', background: 'transparent', borderRadius: '4px', fontSize: '12px', fontWeight: 600, color: '#475569', cursor: 'pointer' }}
+                    >
+                      Lanjut ke Laporan &amp; Cetak →
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setAllKiosDeduct(true)}
-            style={{ fontSize: '12px', padding: '6px 12px', backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0' }}
-          >
-            Potong Deposit Semua Kios
-          </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setAllKiosDeduct(false)}
-            style={{ fontSize: '12px', padding: '6px 12px', backgroundColor: '#fffbeb', color: '#92400e', borderColor: '#fde68a' }}
-          >
-            Pisah Deposit Semua Kios
-          </button>
         </div>
       </div>
 
@@ -660,63 +778,40 @@ export default function PembayaranKiosView({
         </div>
       </div>
 
-      {/* SUB TAB & FILTER BAR */}
-      <div className="table-container" style={{ marginBottom: '14px', padding: '10px 14px' }}>
-        <div style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '4px' }}>
-            <button
-              className={activeTabSection === 'tagihan_do' ? 'btn-primary' : 'btn-secondary'}
-              onClick={() => setActiveTabSection('tagihan_do')}
-              style={{ fontSize: '12px' }}
-            >
-              Tagihan per No. DO ({filteredPenyaluran.length})
-            </button>
-            <button
-              className={activeTabSection === 'rekap_kios' ? 'btn-primary' : 'btn-secondary'}
-              onClick={() => setActiveTabSection('rekap_kios')}
-              style={{ fontSize: '12px' }}
-            >
-              Rekap per Kios
-            </button>
-            <button
-              className={activeTabSection === 'riwayat' ? 'btn-primary' : 'btn-secondary'}
-              onClick={() => setActiveTabSection('riwayat')}
-              style={{ fontSize: '12px' }}
-            >
-              Riwayat Pelunasan & Deposit ({payments.length + deposits.length})
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <div style={{ width: '220px' }}>
-              <SearchableSelect
-                value={selectedKiosId}
-                onChange={(e) => setSelectedKiosId(e.target.value)}
-                placeholder="-- Semua Kios --"
-                allowEmpty
-                emptyLabel={`-- Semua Kios (${filteredKiosks.length}) --`}
-                emptyValue="ALL"
-                options={filteredKiosks.map(k => ({
-                  value: k.id,
-                  label: `${k.name} (${k.owner || '-'})`,
-                  sublabel: `Kec: ${k.district || '-'}, Kab: ${k.regency || k.branch || '-'}`
-                }))}
-              />
-            </div>
-
-            <input
-              type="text"
-              placeholder="Cari No. DO / No. Penyaluran / Kios..."
-              className="search-input"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ width: '240px', fontSize: '12px' }}
-            />
-          </div>
-        </div>
-      </div>
-
       {/* ─── TAB 1: REKAP PER KIOS ─── */}
+      {(() => {
+        const renderSearchToolbar = (countLabel) => (
+          <div className="table-toolbar">
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                placeholder="Cari No. DO / No. Penyaluran / Kios..."
+                className="search-input"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+              <div style={{ width: '220px' }}>
+                <SearchableSelect
+                  value={selectedKiosId}
+                  onChange={(e) => setSelectedKiosId(e.target.value)}
+                  placeholder="-- Semua Kios --"
+                  allowEmpty
+                  emptyLabel={`-- Semua Kios (${filteredKiosks.length}) --`}
+                  emptyValue="ALL"
+                  options={filteredKiosks.map(k => ({
+                    value: k.id,
+                    label: `${k.name} (${k.owner || '-'})`,
+                    sublabel: `Kec: ${k.district || '-'}, Kab: ${k.regency || k.branch || '-'}`
+                  }))}
+                />
+              </div>
+            </div>
+            <span style={{ fontSize: '13px', color: '#6b7280' }}>{countLabel}</span>
+          </div>
+        );
+
+        return (
+          <>
       {activeTabSection === 'rekap_kios' && (
         <div className="table-container">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
@@ -727,6 +822,7 @@ export default function PembayaranKiosView({
               </button>
             )}
           </div>
+          {renderSearchToolbar(<>Rekap per Kios: <strong>{filteredKiosks.length} Kios</strong></>)}
           <div style={{ overflowX: 'auto' }}>
           <table className="data-table" style={{ tableLayout: rekapCols.hasCustomWidths ? 'fixed' : undefined }}>
             <thead>
@@ -888,6 +984,7 @@ export default function PembayaranKiosView({
               </button>
             )}
           </div>
+          {renderSearchToolbar(<>Tagihan per No. DO: <strong>{filteredPenyaluran.length} DO</strong></>)}
           <div style={{ overflowX: 'auto' }}>
           <table className="data-table" style={{ tableLayout: tagihanCols.hasCustomWidths ? 'fixed' : undefined }}>
             <thead>
@@ -1078,6 +1175,7 @@ export default function PembayaranKiosView({
             </div>
           )}
 
+          {renderSearchToolbar(<>Riwayat Pelunasan &amp; Deposit: <strong>{riwayatLogs.length} Log</strong></>)}
           <div style={{ overflowX: 'auto' }}>
           <table className="data-table" style={{ tableLayout: riwayatCols.hasCustomWidths ? 'fixed' : undefined }}>
             <thead>
@@ -1101,7 +1199,7 @@ export default function PembayaranKiosView({
                 </th>
                 <ResizableTh colKey="id" width={riwayatCols.colWidths.id} onResizeStart={riwayatCols.startResize} {...thRiwayat('id')} className="sortable-th">ID Log <SortIcon colKey="id" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
                 <ResizableTh colKey="logCategory" width={riwayatCols.colWidths.logCategory} onResizeStart={riwayatCols.startResize} {...thRiwayat('logCategory')} className="sortable-th">Tipe <SortIcon colKey="logCategory" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
-                <ResizableTh colKey="date" width={riwayatCols.colWidths.date} onResizeStart={riwayatCols.startResize} {...thRiwayat('date')} className="sortable-th">Tanggal <SortIcon colKey="date" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
+                <ResizableTh colKey="sortTimestamp" width={riwayatCols.colWidths.date} onResizeStart={riwayatCols.startResize} {...thRiwayat('sortTimestamp')} className="sortable-th">Tanggal &amp; Jam <SortIcon colKey="sortTimestamp" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
                 <ResizableTh colKey="kiosName" width={riwayatCols.colWidths.kiosName} onResizeStart={riwayatCols.startResize} {...thRiwayat('kiosName')} className="sortable-th">Nama Kios <SortIcon colKey="kiosName" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
                 <ResizableTh colKey="doNo" width={riwayatCols.colWidths.doNo} onResizeStart={riwayatCols.startResize} {...thRiwayat('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
                 <ResizableTh colKey="amount" width={riwayatCols.colWidths.amount} onResizeStart={riwayatCols.startResize} {...thRiwayat('amount')} className="sortable-th">Nominal (Rp) <SortIcon colKey="amount" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
@@ -1131,7 +1229,9 @@ export default function PembayaranKiosView({
                       {log.logCategory || 'Log'}
                     </span>
                   </td>
-                  <td>{formatDateDisplay(log.date)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {formatDateDisplay(log.date)}{log.inputTime ? `, ${log.inputTime}` : ''}
+                  </td>
                   <td>
                     <span
                       onClick={() => handleOpenKiosHistoryByKiosId(log.kiosId, log.kiosName)}
@@ -1194,6 +1294,9 @@ export default function PembayaranKiosView({
           />
         </div>
       )}
+          </>
+        );
+      })()}
 
       {/* ══════════════════════════════════════
           MODAL DETAIL TRANSAKSI PENYALURAN DO
@@ -1343,11 +1446,11 @@ export default function PembayaranKiosView({
                   </div>
                   <div className="form-group">
                     <label className="form-label">Metode Pembayaran:</label>
-                    <select className="form-select" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
+                    <SearchableSelect value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
                       <option value="Tunai">Tunai / Cash</option>
                       <option value="Transfer Bank">Transfer Bank</option>
                       <option value="Cek / Bilyet Giro">Cek / Giro</option>
-                    </select>
+                    </SearchableSelect>
                   </div>
                 </div>
 
@@ -1509,12 +1612,12 @@ export default function PembayaranKiosView({
                 {editingLog.logCategory !== 'Deposit' && (
                   <div className="form-group">
                     <label className="form-label">Metode Pembayaran:</label>
-                    <select className="form-input" value={editLogMethod} onChange={(e) => setEditLogMethod(e.target.value)}>
+                    <SearchableSelect value={editLogMethod} onChange={(e) => setEditLogMethod(e.target.value)}>
                       <option value="Transfer Bank">Transfer Bank</option>
                       <option value="Tunai">Tunai</option>
                       <option value="Potong Deposit">Potong Deposit</option>
                       <option value="Giro / Cek">Giro / Cek</option>
-                    </select>
+                    </SearchableSelect>
                   </div>
                 )}
                 <div className="form-group">
@@ -1533,6 +1636,73 @@ export default function PembayaranKiosView({
                 <button type="submit" className="btn-primary" style={{ backgroundColor: '#15803d' }}>Simpan Perubahan</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {isDepositSettingsModalOpen && (
+        <div className="modal-overlay" onClick={() => setIsDepositSettingsModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px' }}>
+            <div className="modal-header">
+              <span>Pengaturan Perhitungan Deposit Kios</span>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setIsDepositSettingsModalOpen(false)}
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ fontSize: '13px', color: '#475569', lineHeight: 1.55 }}>
+                Pengaturan perhitungan deposit dapat diatur secara independen per kios di menu <strong>Rekap per Kios</strong>, atau diterapkan sekaligus untuk semua kios di bawah ini.
+              </div>
+
+              <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '12px', fontSize: '12.5px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Kekurangan Murni Semua Kios:</span>
+                  <strong>{formatRp(totalPiutangTempoSemua)}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Total Saldo Deposit:</span>
+                  <strong style={{ color: '#1d4ed8' }}>{formatRp(totalDepositSemua)}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #cbd5e1', paddingTop: '6px' }}>
+                  <span style={{ fontWeight: 700 }}>Net Sisa Kekurangan Gabungan:</span>
+                  <strong style={{ color: '#ea580c' }}>{formatRp(totalNetKekuranganSemua)}</strong>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setAllKiosDeduct(true);
+                    setIsDepositSettingsModalOpen(false);
+                  }}
+                  style={{ flex: 1, fontSize: '12.5px', padding: '8px 12px', backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0', fontWeight: 700 }}
+                >
+                  Potong Deposit Semua Kios
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setAllKiosDeduct(false);
+                    setIsDepositSettingsModalOpen(false);
+                  }}
+                  style={{ flex: 1, fontSize: '12.5px', padding: '8px 12px', backgroundColor: '#fffbeb', color: '#92400e', borderColor: '#fde68a', fontWeight: 700 }}
+                >
+                  Pisah Deposit Semua Kios
+                </button>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn-primary" onClick={() => setIsDepositSettingsModalOpen(false)}>
+                Selesai
+              </button>
+            </div>
           </div>
         </div>
       )}

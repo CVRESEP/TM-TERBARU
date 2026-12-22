@@ -13,8 +13,26 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  transition: none !important;
-  animation: none !important;
+}
+
+button,
+[role="button"],
+a,
+select,
+input[type="checkbox"],
+input[type="radio"] {
+  cursor: pointer;
+}
+
+button {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease, filter 0.18s ease;
+}
+
+button:active:not(:disabled),
+.menu-item:active,
+.branch-btn:active:not(:disabled),
+.summary-stat-item:active {
+  transform: scale(0.96) !important;
 }
 
 body {
@@ -27,6 +45,9 @@ body {
 
 /* TOP HEADER & MENU (MENU DI ATAS) */
 .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
   background-color: #14532d;
   color: #ffffff;
   border-bottom: 2px solid #0f3d21;
@@ -141,17 +162,29 @@ body {
   display: inline-block;
 }
 
+@keyframes dropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .dropdown-menu {
   position: absolute;
   top: 100%;
   left: 0;
   background-color: #ffffff;
   min-width: 230px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-  border-radius: 4px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  border-radius: 6px;
   border: 1px solid #d1d5db;
   z-index: 1000;
   padding: 6px 0;
+  animation: dropdownFadeIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dropdown-item {
@@ -196,11 +229,23 @@ body {
 
 
 /* CONTAINER */
+@keyframes pageSwitchEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .main-container {
   width: 100%;
   max-width: 100%;
   margin: 15px 0;
   padding: 0 15px;
+  animation: pageSwitchEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .page-header-box {
@@ -283,6 +328,27 @@ body {
   border-radius: 4px;
   font-size: 13px;
   outline: none;
+}
+
+.table-toolbar .search-input {
+  width: 380px;
+  max-width: 100%;
+}
+
+.page-header-box .btn-primary,
+.page-header-box .btn-secondary,
+.summary-banner .btn-primary,
+.summary-banner .btn-secondary {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .data-table {
@@ -503,10 +569,19 @@ body {
   box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.14);
 }
 
+@keyframes modalOverlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes modalFadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.99);
+    transform: translateY(12px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -514,8 +589,12 @@ body {
   }
 }
 
+.modal-overlay {
+  animation: modalOverlayFadeIn 0.18s ease-out both;
+}
+
 .modal-content {
-  animation: modalFadeIn 0.16s ease-out;
+  animation: modalFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .login-transparent-input::placeholder {
@@ -805,11 +884,9 @@ body {
   }
 
   .top-menu-bar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    flex-wrap: wrap;
+    overflow: visible;
     padding: 0 6px;
-    scrollbar-width: none;
   }
 
   .top-menu-bar::-webkit-scrollbar {

@@ -1,29 +1,29 @@
 import React, { useRef } from 'react';
 
-export const getTodayDdmmyyyy = () => {
+export const getTodayDdmmyyyy = (sep = '/') => {
   const now = new Date();
   const dd = String(now.getDate()).padStart(2, '0');
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const yyyy = String(now.getFullYear());
-  return `${dd}/${mm}/${yyyy}`;
+  return `${dd}${sep}${mm}${sep}${yyyy}`;
 };
 
-export const formatDdmmyyyySlash = (val) => {
+export const formatDdmmyyyySlash = (val, sep = '/') => {
   const digits = String(val || '').replace(/\D/g, '').slice(0, 8);
   if (digits.length <= 2) return digits;
-  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}${sep}${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}${sep}${digits.slice(2, 4)}${sep}${digits.slice(4)}`;
 };
 
-export const isoToDdmmyyyy = (str) => {
+export const isoToDdmmyyyy = (str, sep = '/') => {
   const clean = String(str || '').trim();
   const iso = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (iso) {
-    return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}`;
+    return `${iso[3].padStart(2, '0')}${sep}${iso[2].padStart(2, '0')}${sep}${iso[1]}`;
   }
   const dmy = clean.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
   if (dmy) {
-    return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
+    return `${dmy[1].padStart(2, '0')}${sep}${dmy[2].padStart(2, '0')}${sep}${dmy[3]}`;
   }
   return '';
 };
@@ -40,10 +40,11 @@ export const parseDdmmyyyyToIso = (val) => {
   return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
 };
 
-export default function DateInputDdmmyyyy({ value, onChange, required = true, rightAction = null }) {
+export default function DateInputDdmmyyyy({ value, onChange, required = true, rightAction = null, separator = '/' }) {
   const pickerRef = useRef(null);
   const isoValue = parseDdmmyyyyToIso(value) || '';
-  const todayStr = getTodayDdmmyyyy();
+  const todayStr = getTodayDdmmyyyy(separator);
+  const formatLabel = `DD${separator}MM${separator}YYYY`;
 
   const openCalendar = () => {
     const el = pickerRef.current;
@@ -74,9 +75,9 @@ export default function DateInputDdmmyyyy({ value, onChange, required = true, ri
           maxLength={10}
           className="form-input"
           style={{ width: '100%' }}
-          placeholder={`DD/MM/YYYY (cth: ${todayStr})`}
+          placeholder={`${formatLabel} (cth: ${todayStr})`}
           value={value}
-          onChange={(e) => onChange(formatDdmmyyyySlash(e.target.value))}
+          onChange={(e) => onChange(formatDdmmyyyySlash(e.target.value, separator))}
           onClick={openCalendar}
           required={required}
         />
@@ -88,7 +89,7 @@ export default function DateInputDdmmyyyy({ value, onChange, required = true, ri
           value={isoValue}
           onChange={(e) => {
             if (e.target.value) {
-              onChange(isoToDdmmyyyy(e.target.value));
+              onChange(isoToDdmmyyyy(e.target.value, separator));
             }
           }}
           style={{
@@ -103,7 +104,7 @@ export default function DateInputDdmmyyyy({ value, onChange, required = true, ri
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
         <div style={{ fontSize: '11px', color: isoValue ? '#475569' : '#dc2626', fontWeight: 600 }}>
-          {isoValue ? `Hari ini tanggal : ${todayStr}` : `Format: DD/MM/YYYY (cth: ${todayStr})`}
+          {isoValue ? `Hari ini tanggal : ${todayStr}` : `Format: ${formatLabel} (cth: ${todayStr})`}
         </div>
         {rightAction}
       </div>

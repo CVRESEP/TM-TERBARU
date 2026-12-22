@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { formatDateDisplay } from '../utils/currency';
 import { getPenyaluranPaymentStats } from '../utils/paymentStats';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
+import SearchableSelect from './SearchableSelect';
 
 export default function DashboardView({
   selectedBranch,
@@ -269,10 +270,10 @@ export default function DashboardView({
       >
         <div>
           <h2 className="page-title" style={{ color: '#ffffff', margin: 0, fontSize: '19px' }}>
-            Dashboard Distribusi Pupuk — {selectedBranch === 'ALL' ? 'Semua Cabang' : `Cabang ${selectedBranch}`}
+            Dashboard — {selectedBranch === 'ALL' ? 'Semua Cabang' : selectedBranch}
           </h2>
           <p className="page-desc" style={{ color: '#bbf7d0', margin: '3px 0 0 0', fontSize: '12px' }}>
-            Ringkasan alur 3 tahap, Grafik Penyaluran Kios &amp; Grafik Pembayaran Kios
+            Ringkasan distribusi &amp; pembayaran kios
           </p>
         </div>
         {onSyncData && (
@@ -424,17 +425,17 @@ export default function DashboardView({
           onChange={(e) => setKiosSearch(e.target.value)}
           style={{ width: '180px', margin: 0 }}
         />
-        <select
-          className="form-input"
+        <SearchableSelect
+          style={{ width: '145px', margin: 0 }}
+          triggerStyle={{ padding: '6px 8px', fontSize: '12px' }}
           value={chartLimit}
           onChange={(e) => setChartLimit(e.target.value)}
-          style={{ width: '135px', margin: 0, padding: '6px 8px', fontSize: '12px' }}
         >
           <option value="10">Top 10 Kios</option>
           <option value="12">Top 12 Kios</option>
           <option value="20">Top 20 Kios</option>
           <option value="all">Semua ({kioskPerformance.length})</option>
-        </select>
+        </SearchableSelect>
       </div>
 
       {/* 3 CHARTS SIDE BY SIDE: PENYALURAN KIOS | GARIS PERFORMA CABANG | PEMBAYARAN KIOS */}

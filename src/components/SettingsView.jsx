@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { DEFAULT_SETTINGS, DEFAULT_USERS } from '../data/initialData';
 import ModalNotification from './ModalNotification';
 import ModalUser from './ModalUser';
+import SearchableSelect from './SearchableSelect';
 import { syncDataToTurso, fetchDataFromTurso } from '../services/tursoService';
 
 const SECTIONS = ['profil', 'menu', 'header1', 'header2', 'header3', 'akun', 'migrasi', 'backup', 'turso'];
@@ -142,8 +143,8 @@ export default function SettingsView({
       {/* Header */}
       <div className="page-header-box">
         <div>
-          <h2 className="page-title">Pengaturan Aplikasi</h2>
-          <p className="page-desc">Kelola nama usaha, cabang, judul menu, header kolom tabel, dan informasi akun pengguna. Hanya dapat diakses oleh <strong>Owner</strong>.</p>
+          <h2 className="page-title">Pengaturan</h2>
+          <p className="page-desc">Konfigurasi usaha, cabang, menu, dan akun.</p>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           {saved && (
@@ -217,6 +218,23 @@ export default function SettingsView({
               required={false}
               placeholder="cth: Bpk. Budi / Direktur Cabang 2"
             />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Batas Waktu Login Otomatis (Auto-Logout Saat Tidak Aktif)</label>
+            <SearchableSelect
+              value={formData.sessionIdleMinutes !== undefined ? Number(formData.sessionIdleMinutes) : 30}
+              onChange={(e) => handleChange('sessionIdleMinutes', Number(e.target.value))}
+            >
+              <option value={15}>15 Menit tanpa aktivitas</option>
+              <option value={30}>30 Menit tanpa aktivitas (Default)</option>
+              <option value={60}>1 Jam tanpa aktivitas</option>
+              <option value={120}>2 Jam tanpa aktivitas</option>
+              <option value={240}>4 Jam tanpa aktivitas</option>
+              <option value={480}>8 Jam (mengikuti batas maksimal sesi server)</option>
+            </SearchableSelect>
+            <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '4px' }}>
+              Jika tidak ada aktivitas klik/ketik/gulir melebihi batas waktu ini (atau maksimal 8 jam sesi server), akun akan otomatis keluar demi keamanan.
+            </div>
           </div>
           <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '4px', padding: '10px 14px', marginTop: '4px', fontSize: '12px' }}>
             <strong>Preview Header Aplikasi:</strong>

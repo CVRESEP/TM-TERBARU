@@ -117,42 +117,33 @@ export default function PenebusanView({
         <div style={{ flex: '1.25 1 480px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
-              <h2 className="page-title" style={{ margin: 0 }}>{settings.stage1Name || '1. Penebusan Supplier'}</h2>
-              <p className="page-desc" style={{ margin: '2px 0 0 0' }}>Pencatatan penebusan kuota pupuk. <strong>Nomor DO</strong> sebagai kunci alur transaksi.</p>
+              <h2 className="page-title" style={{ margin: 0 }}>{settings.stage1Name || '1. Penebusan'}</h2>
+              <p className="page-desc" style={{ margin: '2px 0 0 0' }}>Pencatatan kuota penebusan per Nomor DO.</p>
             </div>
-            <button 
-              className="btn-primary" 
-              style={{ padding: '8px 16px', fontSize: '13.5px', fontWeight: 'bold', whiteSpace: 'nowrap' }} 
-              onClick={() => onAddNew('penebusan')}
-            >
-              + Input Penebusan Baru
-            </button>
-          </div>
-          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {onNavigate && (
-              <>
-                <button className="btn-secondary" onClick={() => onNavigate('dashboard')}>
-                  ← Dashboard
-                </button>
-                <button className="btn-primary" style={{ backgroundColor: '#b45309' }} onClick={() => onNavigate('pengeluaran_do')}>
-                  Lanjut ke Pengeluaran DO →
-                </button>
-              </>
-            )}
-            {onSyncData && (
-              <button 
-                type="button"
-                className="btn-secondary" 
-                style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0', fontWeight: 700 }}
-                onClick={() => onSyncData('Sinkronisasi Penebusan')}
-                title="Sinkronkan data penebusan dengan database Turso"
-              >
-                Sinkronkan Data
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button type="button" className="btn-primary" onClick={() => onAddNew('penebusan')}>
+                + Input Penebusan Baru
               </button>
-            )}
-            {onImportModuleData && (
-              <ImportModuleButton moduleName="penebusan" onImport={onImportModuleData} label="Import Penebusan" />
-            )}
+              {onSyncData && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0' }}
+                  onClick={() => onSyncData('Sinkronisasi Penebusan')}
+                  title="Sinkronkan data penebusan dengan database Turso"
+                >
+                  Sinkronkan Data
+                </button>
+              )}
+              {onNavigate && (
+                <button type="button" className="btn-primary" style={{ backgroundColor: '#b45309' }} onClick={() => onNavigate('pengeluaran_do')}>
+                  Lanjut ke DO →
+                </button>
+              )}
+              {onImportModuleData && (
+                <ImportModuleButton moduleName="penebusan" onImport={onImportModuleData} label="Import" />
+              )}
+            </div>
           </div>
         </div>
       </div>

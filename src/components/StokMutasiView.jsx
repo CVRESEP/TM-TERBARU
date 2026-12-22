@@ -97,8 +97,8 @@ export default function StokMutasiView({
     <div>
       <div className="page-header-box">
         <div>
-          <h2 className="page-title">Rekap Stok & Mutasi Realtime (Satuan: TON)</h2>
-          <p className="page-desc">Monitoring total stok fisik gudang, sisa kuota penebusan, dan penyaluran per jenis produk pupuk.</p>
+          <h2 className="page-title">Stok &amp; Mutasi (Ton)</h2>
+          <p className="page-desc">Ringkasan stok gudang, kuota DO, dan penyaluran.</p>
         </div>
       </div>
 
@@ -154,7 +154,6 @@ export default function StokMutasiView({
             type="text" 
             placeholder="Cari Produk Pupuk..." 
             className="search-input"
-            style={{ maxWidth: '250px' }}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />

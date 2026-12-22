@@ -4,6 +4,8 @@ import ImportModuleButton from './ImportModuleButton';
 
 export default function MasterDataView({ 
   selectedBranch,
+  activeSection: activeSectionProp,
+  onChangeSection,
   kiosks = [], 
   suppliers = [], 
   drivers = [],
@@ -22,7 +24,12 @@ export default function MasterDataView({
   onImportModuleData,
   onSyncData
 }) {
-  const [activeSection, setActiveSection] = useState('kios');
+  const [localSection, setLocalSection] = useState('kios');
+  const activeSection = activeSectionProp || localSection;
+  const _setActiveSection = (sec) => {
+    if (onChangeSection) onChangeSection(sec);
+    else setLocalSection(sec);
+  };
   const [searchKios, setSearchKios] = useState('');
   const [searchSupplier, setSearchSupplier] = useState('');
   const [searchDriver, setSearchDriver] = useState('');
@@ -54,61 +61,38 @@ export default function MasterDataView({
     <div>
       <div className="page-header-box">
         <div>
-          <h2 className="page-title">Data Master Kios, Supir & Supplier</h2>
-          <p className="page-desc">Kelola direktori kios pengecer, data supir & armada pengiriman, serta supplier pupuk.</p>
+          <h2 className="page-title">
+            {activeSection === 'kios'
+              ? `Daftar Kios Pengecer (${filteredKiosks.length})`
+              : activeSection === 'driver'
+              ? `Data Supir & Armada (${filteredDrivers.length})`
+              : `Daftar Supplier / Produsen (${filteredSuppliers.length})`}
+          </h2>
+          <p className="page-desc">Master data kios, supir, armada, dan supplier.</p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
-          {/* Main Action Buttons */}
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button className="btn-primary" style={{ padding: '8px 16px', fontSize: '14px', fontWeight: 'bold' }} onClick={onAddKios}>+ Tambah Kios</button>
-            <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '14px', fontWeight: 'bold' }} onClick={onAddDriver}>+ Tambah Supir</button>
-            <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '14px', fontWeight: 'bold' }} onClick={onAddSupplier}>+ Tambah Supplier</button>
-          </div>
-
-          {/* Secondary Buttons Row */}
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-            {onSyncData && (
-              <button 
-                type="button"
-                className="btn-secondary" 
-                style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0', fontWeight: 700 }}
-                onClick={() => onSyncData('Sinkronisasi Data Master')}
-                title="Sinkronkan data kios, supir, dan supplier dengan database Turso"
-              >
-                 Sinkronkan Data
-              </button>
-            )}
-            {onImportModuleData && (
-              <ImportModuleButton 
-                moduleName={activeSection === 'kios' ? 'kiosks' : activeSection === 'driver' ? 'drivers' : 'suppliers'} 
-                onImport={onImportModuleData} 
-                label={activeSection === 'kios' ? 'Import Kios' : activeSection === 'driver' ? 'Import Supir' : 'Import Supplier'} 
-              />
-            )}
-          </div>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
+          <button type="button" className="btn-primary" onClick={onAddKios}>+ Tambah Kios</button>
+          <button type="button" className="btn-secondary" onClick={onAddDriver}>+ Tambah Supir</button>
+          <button type="button" className="btn-secondary" onClick={onAddSupplier}>+ Tambah Supplier</button>
+          {onSyncData && (
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0' }}
+              onClick={() => onSyncData('Sinkronisasi Data Master')}
+              title="Sinkronkan data kios, supir, dan supplier dengan database Turso"
+            >
+              Sinkronkan Data
+            </button>
+          )}
+          {onImportModuleData && (
+            <ImportModuleButton
+              moduleName={activeSection === 'kios' ? 'kiosks' : activeSection === 'driver' ? 'drivers' : 'suppliers'}
+              onImport={onImportModuleData}
+              label={activeSection === 'kios' ? 'Import Kios' : activeSection === 'driver' ? 'Import Supir' : 'Import Supplier'}
+            />
+          )}
         </div>
-      </div>
-
-      {/* Section Toggle */}
-      <div style={{ display: 'flex', gap: '4px', marginBottom: '12px', flexWrap: 'wrap' }}>
-        <button 
-          className={activeSection === 'kios' ? 'btn-primary' : 'btn-secondary'}
-          onClick={() => setActiveSection('kios')}
-        >
-          Daftar Kios Pengecer ({filteredKiosks.length})
-        </button>
-        <button 
-          className={activeSection === 'driver' ? 'btn-primary' : 'btn-secondary'}
-          onClick={() => setActiveSection('driver')}
-        >
-          Data Supir & Armada ({filteredDrivers.length})
-        </button>
-        <button 
-          className={activeSection === 'supplier' ? 'btn-primary' : 'btn-secondary'}
-          onClick={() => setActiveSection('supplier')}
-        >
-          Daftar Supplier / Produsen ({filteredSuppliers.length})
-        </button>
       </div>
 
       {/* KIOS TABLE */}
@@ -164,8 +148,10 @@ export default function MasterDataView({
                 <th>Kode Kios</th>
                 <th>Nama Kios Pengecer</th>
                 <th>Pemilik</th>
-                <th>Cabang</th>
-                <th>Alamat</th>
+                <th>Kabupaten</th>
+                <th>Kecamatan</th>
+                <th>Kelurahan / Desa</th>
+                <th>Alamat Lengkap</th>
                 <th>Telepon / WA</th>
                 <th>Aksi</th>
               </tr>
@@ -206,7 +192,9 @@ export default function MasterDataView({
                       {k.branch}
                     </span>
                   </td>
-                  <td>{k.address}</td>
+                  <td>{k.district || '-'}</td>
+                  <td>{k.village || '-'}</td>
+                  <td>{k.address || '-'}</td>
                   <td>{k.phone}</td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: 'flex', gap: '4px' }}>
@@ -219,7 +207,7 @@ export default function MasterDataView({
               ))}
               {filteredKiosks.length === 0 && (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
+                  <td colSpan={10} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
                     Belum ada kios. Klik "+ Tambah Kios" untuk menambah.
                   </td>
                 </tr>

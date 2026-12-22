@@ -114,45 +114,33 @@ export default function PengeluaranDoView({
         <div style={{ flex: '1.25 1 480px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
-              <h2 className="page-title" style={{ margin: 0 }}>{settings.stage2Name || '2. Pengeluaran DO Gudang'}</h2>
-              <p className="page-desc" style={{ margin: '2px 0 0 0' }}>Pengambilan pupuk dari Gudang Supplier ke Gudang Distributor.</p>
+              <h2 className="page-title" style={{ margin: 0 }}>{settings.stage2Name || '2. Pengeluaran DO'}</h2>
+              <p className="page-desc" style={{ margin: '2px 0 0 0' }}>Pengambilan pupuk dari supplier ke gudang.</p>
             </div>
-            <button 
-              className="btn-primary" 
-              style={{ padding: '8px 16px', fontSize: '13.5px', fontWeight: 'bold', whiteSpace: 'nowrap' }} 
-              onClick={() => onAddNew('do')}
-            >
-              + Input Pengeluaran DO
-            </button>
-          </div>
-          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {onNavigate && (
-              <>
-                <button className="btn-secondary" onClick={() => onNavigate('penebusan')}>
-                  ← Ke Penebusan
-                </button>
-                <button className="btn-secondary" onClick={() => onNavigate('dashboard')}>
-                  Dashboard
-                </button>
-                <button className="btn-primary" style={{ backgroundColor: '#15803d' }} onClick={() => onNavigate('penyaluran_kios')}>
-                  Lanjut ke Penyaluran Kios →
-                </button>
-              </>
-            )}
-            {onSyncData && (
-              <button 
-                type="button"
-                className="btn-secondary" 
-                style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0', fontWeight: 700 }}
-                onClick={() => onSyncData('Sinkronisasi Pengeluaran DO')}
-                title="Sinkronkan data pengeluaran DO dengan database Turso"
-              >
-                Sinkronkan Data
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button type="button" className="btn-primary" onClick={() => onAddNew('do')}>
+                + Input Pengeluaran DO
               </button>
-            )}
-            {onImportModuleData && (
-              <ImportModuleButton moduleName="pengeluaran_do" onImport={onImportModuleData} label="Import DO" />
-            )}
+              {onSyncData && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0' }}
+                  onClick={() => onSyncData('Sinkronisasi Pengeluaran DO')}
+                  title="Sinkronkan data pengeluaran DO dengan database Turso"
+                >
+                  Sinkronkan Data
+                </button>
+              )}
+              {onNavigate && (
+                <button type="button" className="btn-primary" style={{ backgroundColor: '#15803d' }} onClick={() => onNavigate('penyaluran_kios')}>
+                  Lanjut ke Penyaluran →
+                </button>
+              )}
+              {onImportModuleData && (
+                <ImportModuleButton moduleName="pengeluaran_do" onImport={onImportModuleData} label="Import" />
+              )}
+            </div>
           </div>
         </div>
       </div>

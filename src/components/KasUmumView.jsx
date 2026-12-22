@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { formatCurrencyInput, parseCurrencyInput, formatDateDisplay } from '../utils/currency';
+import { formatCurrencyInput, parseCurrencyInput, formatDateDisplay, getCurrentTimeHHMMSS } from '../utils/currency';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
 import { usePagination } from '../utils/usePagination';
@@ -7,6 +7,9 @@ import TablePagination from './TablePagination';
 import ImportModuleButton from './ImportModuleButton';
 import ModalKasPdfPreview from './ModalKasPdfPreview';
 import { buildKasReportData } from '../utils/exportKasPdf';
+import SearchableSelect from './SearchableSelect';
+import ExportMenuButton from './ExportMenuButton';
+import { exportRowsToCsv, exportRowsToExcel } from '../utils/exportHelper';
 
 export default function KasUmumView({
   selectedBranch,
@@ -32,6 +35,7 @@ export default function KasUmumView({
   const [editingItem, setEditingItem] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
   const [pdfPreviewData, setPdfPreviewData] = useState(null);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
   // Transfer Modal State
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
@@ -61,6 +65,7 @@ export default function KasUmumView({
         to: 'kas_angkutan',
         amount: parsed,
         date: trfDate,
+        inputTime: getCurrentTimeHHMMSS(),
         branch: trfBranch,
         notes: trfNotes
       });
@@ -93,9 +98,12 @@ export default function KasUmumView({
                         (item.description || item.notes || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchDate = matchesDateFilter(item.date, filterState);
     return matchBranch && matchSearch && matchDate;
-  });
+  }).map(item => ({
+    ...item,
+    sortTimestamp: `${item.date || ''} ${item.inputTime || '00:00:00'}`
+  }));
 
-  const { sorted, sortKey, sortDir, sortConfigs, thProps } = useSortableTable(filtered, 'date', 'desc');
+  const { sorted, sortKey, sortDir, sortConfigs, thProps } = useSortableTable(filtered, 'sortTimestamp', 'desc');
   const { currentPage, setCurrentPage, totalPages, paginatedData, itemsPerPage, setItemsPerPage } = usePagination(sorted, 10);
 
   // Calculations — follow filtered items
@@ -150,6 +158,7 @@ export default function KasUmumView({
       id: editingItem ? editingItem.id : `KAS-UMUM-${Date.now()}`,
       branch,
       date,
+      inputTime: editingItem ? (editingItem.inputTime || getCurrentTimeHHMMSS()) : getCurrentTimeHHMMSS(),
       type,
       category,
       description: notes || category,
@@ -171,51 +180,57 @@ export default function KasUmumView({
     <div>
       <div className="page-header-box">
         <div>
-          <h2 className="page-title">Kas Umum Kantor</h2>
-          <p className="page-desc">Pencatatan kas masuk dan pengeluaran operasional umum kantor, gaji karyawan, listrik, ATK, & keperluan kantor lainnya.</p>
+          <h2 className="page-title">Kas Umum</h2>
+          <p className="page-desc">Pencatatan kas masuk &amp; biaya operasional kantor.</p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
-          {/* Main Action Button */}
-          <button 
-            className="btn-primary" 
-            style={{ padding: '10px 20px', fontSize: '15px', fontWeight: 'bold' }} 
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="btn-primary"
             onClick={() => handleOpenModal()}
           >
             + Catat Kas Umum
           </button>
-
-          {/* Secondary Buttons Row */}
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            {onTransferKas && (
-              <button 
-                className="btn-primary" 
-                style={{ backgroundColor: '#2563eb', display: 'flex', alignItems: 'center', gap: '6px' }}
-                onClick={handleOpenTransfer}
-                title="Transfer saldo dari Kas Umum ke Kas Angkutan"
-              >
-                <span></span>
-                <span>Transfer ke Kas Angkutan</span>
-              </button>
-            )}
-            {onSyncData && (
-              <button 
-                type="button"
-                className="btn-secondary" 
-                style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0', fontWeight: 700 }}
-                onClick={() => onSyncData('Sinkronisasi Kas Umum')}
-                title="Sinkronkan data kas umum dengan database Turso"
-              >
-                 Sinkronkan Data
-              </button>
-            )}
-            {onImportModuleData && (
-              <ImportModuleButton moduleName="kas_umum"onImport={onImportModuleData} label="Import Kas Umum" />
-            )}
+          {onTransferKas && (
             <button
               type="button"
-              className="btn-secondary"
-              style={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', fontWeight: 700 }}
-              onClick={() => setPdfPreviewData(buildKasReportData({
+              className="btn-primary"
+              style={{ backgroundColor: '#2563eb' }}
+              onClick={handleOpenTransfer}
+              title="Transfer saldo dari Kas Umum ke Kas Angkutan"
+            >
+              Transfer ke Kas Angkutan
+            </button>
+          )}
+          <ExportMenuButton
+            label="Export Laporan"
+            buttonStyle={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca' }}
+            title="Export Laporan Kas Umum ke CSV, Excel, atau PDF"
+              onExportCsv={() => {
+                const rows = filtered.map((item) => ({
+                  Cabang: item.branch || '-',
+                  Tanggal: formatDateDisplay(item.date),
+                  Jenis: item.type || '-',
+                  Kategori: item.category || '-',
+                  Uraian: item.description || '-',
+                  'Nominal (Rp)': Number(item.amount || 0),
+                  Catatan: item.notes || '-',
+                }));
+                exportRowsToCsv(rows, `Kas_Umum_${selectedBranch}_${new Date().toISOString().slice(0, 10)}`);
+              }}
+              onExportExcel={() => {
+                const rows = filtered.map((item) => ({
+                  Cabang: item.branch || '-',
+                  Tanggal: formatDateDisplay(item.date),
+                  Jenis: item.type || '-',
+                  Kategori: item.category || '-',
+                  Uraian: item.description || '-',
+                  'Nominal (Rp)': Number(item.amount || 0),
+                  Catatan: item.notes || '-',
+                }));
+                exportRowsToExcel(rows, 'Kas_Umum', `Kas_Umum_${selectedBranch}_${new Date().toISOString().slice(0, 10)}`);
+              }}
+              onExportPdf={() => setPdfPreviewData(buildKasReportData({
                 mode: 'kas_umum',
                 items: filtered,
                 selectedBranch,
@@ -224,11 +239,56 @@ export default function KasUmumView({
                 searchTerm,
                 currentUser
               }))}
-              title="Export Laporan Keuangan Kas Umum ke PDF / Cetak"
-            >
-               Export PDF Laporan
-            </button>
-          </div>
+            />
+          {(onSyncData || onImportModuleData) && (
+            <div style={{ position: 'relative', display: 'inline-block' }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+              >
+                <span>Menu Lainnya</span>
+                <span style={{ fontSize: '10px' }}>{isMoreMenuOpen ? '▴' : '▾'}</span>
+              </button>
+              {isMoreMenuOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 'calc(100% + 4px)',
+                    minWidth: '200px',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '6px',
+                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.16)',
+                    zIndex: 1200,
+                    padding: '4px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  {onSyncData && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onSyncData('Sinkronisasi Kas Umum');
+                      }}
+                      style={{ textAlign: 'left', padding: '8px 10px', border: 'none', background: 'transparent', borderRadius: '4px', fontSize: '12.5px', fontWeight: 600, color: '#15803d', cursor: 'pointer' }}
+                    >
+                      Sinkronkan Data
+                    </button>
+                  )}
+                  {onImportModuleData && (
+                    <div style={{ padding: '4px 6px' }}>
+                      <ImportModuleButton moduleName="kas_umum" onImport={onImportModuleData} label="Import Kas Umum" />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -309,7 +369,7 @@ export default function KasUmumView({
               </th>
               <th style={{ width: '45px' }} className="text-center">NO</th>
               <th {...thProps('branch')} className="sortable-th text-center">Cabang <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th {...thProps('date')} className="sortable-th text-center">Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('sortTimestamp')} className="sortable-th text-center">Tanggal &amp; Jam <SortIcon colKey="sortTimestamp" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('category')} className="sortable-th">Kategori <SortIcon colKey="category" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('type')} className="sortable-th text-center">Tipe Kas <SortIcon colKey="type" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('recipient')} className="sortable-th">Penerima / Sumber <SortIcon colKey="recipient" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
@@ -341,7 +401,9 @@ export default function KasUmumView({
                 <td className="text-center">
                   <span className={`badge ${item.branch === 'Magetan' ? 'badge-branch-magetan' : 'badge-branch-sragen'}`}>{item.branch}</span>
                 </td>
-                <td className="text-center">{formatDateDisplay(item.date)}</td>
+                <td className="text-center" style={{ whiteSpace: 'nowrap' }}>
+                  {formatDateDisplay(item.date)}{item.inputTime ? `, ${item.inputTime}` : ''}
+                </td>
                 <td style={{ fontWeight: 600 }}>{item.category}</td>
                 <td className="text-center">
                   <span className={`badge ${item.type === 'Pemasukan' ? 'badge-success' : 'badge-danger'}`}>
@@ -406,16 +468,14 @@ export default function KasUmumView({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Cabang</label>
-                  <select 
-                    className="search-input" 
-                    style={{ width: '100%', backgroundColor: isBranchLocked ? '#f3f4f6' : 'white', cursor: isBranchLocked ? 'not-allowed' : 'pointer' }} 
-                    value={branch} 
+                  <SearchableSelect
+                    value={branch}
                     onChange={(e) => setBranch(e.target.value)}
                     disabled={isBranchLocked}
                   >
                     <option value="Magetan">{settings.branch1Name || 'Magetan'}</option>
                     <option value="Sragen">{settings.branch2Name || 'Sragen'}</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Tanggal</label>
@@ -426,23 +486,23 @@ export default function KasUmumView({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Jenis Kas</label>
-                  <select className="search-input" style={{ width: '100%' }} value={type} onChange={(e) => setType(e.target.value)}>
+                  <SearchableSelect value={type} onChange={(e) => setType(e.target.value)}>
                     <option value="Pengeluaran">Pengeluaran (Kas Keluar)</option>
                     <option value="Pemasukan">Pemasukan (Kas Masuk)</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Kategori</label>
-                  <select className="search-input" style={{ width: '100%' }} value={category} onChange={(e) => setCategory(e.target.value)}>
+                  <SearchableSelect value={category} onChange={(e) => setCategory(e.target.value)}>
                     <option value="Operasional Kantor">Operasional Kantor</option>
-                    <option value="Gaji Pegawai">Gaji & Honor Pegawai</option>
-                    <option value="Listrik, Air & Internet">Listrik, Air & Internet</option>
-                    <option value="ATK & Perlengkapan">ATK & Perlengkapan Kantor</option>
-                    <option value="Konsumsi & Dapur">Konsumsi & Dapur</option>
+                    <option value="Gaji Pegawai">Gaji &amp; Honor Pegawai</option>
+                    <option value="Listrik, Air & Internet">Listrik, Air &amp; Internet</option>
+                    <option value="ATK & Perlengkapan">ATK &amp; Perlengkapan Kantor</option>
+                    <option value="Konsumsi & Dapur">Konsumsi &amp; Dapur</option>
                     <option value="Kasbon Pegawai">Kasbon Pegawai</option>
                     <option value="Setoran Modal / Investor">Setoran Modal / Investor</option>
                     <option value="Lain-lain">Lain-lain</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
               </div>
 
@@ -589,15 +649,14 @@ export default function KasUmumView({
 
                 <div className="form-group" style={{ marginBottom: '14px' }}>
                   <label className="form-label" style={{ fontWeight: 700, fontSize: '12px' }}>Cabang Transaksi:</label>
-                  <select 
-                    className="form-input" 
-                    value={trfBranch} 
+                  <SearchableSelect
+                    value={trfBranch}
                     onChange={(e) => setTrfBranch(e.target.value)}
                     disabled={isBranchLocked}
                   >
                     <option value="Magetan">Magetan</option>
                     <option value="Sragen">Sragen</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>

@@ -8,6 +8,7 @@ import TablePagination from './TablePagination';
 import ModalDetailTransaksi from './ModalDetailTransaksi';
 import ImportModuleButton from './ImportModuleButton';
 import ResizableTh from './ResizableTh';
+import SearchableSelect from './SearchableSelect';
 import { useResizableColumns } from '../utils/useResizableColumns';
 
 import { getPenyaluranPaymentStats } from '../utils/paymentStats';
@@ -151,34 +152,22 @@ export default function PenyaluranKiosView({
         <div style={{ flex: '1.25 1 480px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
-              <h2 className="page-title" style={{ margin: 0 }}>{settings.stage3Name || '3. Penyaluran Ke Kios Pengecer'}</h2>
-              <p className="page-desc" style={{ margin: '2px 0 0 0' }}>Distribusi pupuk dari Gudang Distributor ke Kios Pengecer.</p>
+              <h2 className="page-title" style={{ margin: 0 }}>{settings.stage3Name || '3. Penyaluran Kios'}</h2>
+              <p className="page-desc" style={{ margin: '2px 0 0 0' }}>Distribusi pupuk dari gudang ke kios.</p>
             </div>
-            <button 
-              className="btn-primary" 
-              style={{ padding: '8px 16px', fontSize: '13.5px', fontWeight: 'bold', whiteSpace: 'nowrap' }} 
-              onClick={() => onAddNew('penyaluran')}
-            >
-              + Input Penyaluran Kios
-            </button>
-          </div>
-          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {onNavigate && (
-              <>
-                <button className="btn-secondary" onClick={() => onNavigate('pengeluaran_do')}>
-                  ← Ke Pengeluaran DO
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button type="button" className="btn-primary" onClick={() => onAddNew('penyaluran')}>
+                + Input Penyaluran Kios
+              </button>
+              {onNavigate && (
+                <button type="button" className="btn-primary" style={{ backgroundColor: '#1d4ed8' }} onClick={() => onNavigate('pembayaran_kios')}>
+                  Lanjut ke Pembayaran →
                 </button>
-                <button className="btn-secondary" onClick={() => onNavigate('dashboard')}>
-                  Dashboard
-                </button>
-                <button className="btn-primary" style={{ backgroundColor: '#1d4ed8' }} onClick={() => onNavigate('pembayaran_kios')}>
-                  Lanjut ke Pembayaran Kios →
-                </button>
-              </>
-            )}
-            {onImportModuleData && (
-              <ImportModuleButton moduleName="penyaluran_kios" onImport={onImportModuleData} label="Import Penyaluran" />
-            )}
+              )}
+              {onImportModuleData && (
+                <ImportModuleButton moduleName="penyaluran_kios" onImport={onImportModuleData} label="Import" />
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -241,11 +230,15 @@ export default function PenyaluranKiosView({
           <div style={{ display: 'flex', gap: '8px' }}>
             <input type="text" placeholder="Cari No. DO / No. Penyaluran / Kios / Pupuk..." className="search-input"
               value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-            <select className="filter-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <SearchableSelect
+              style={{ width: '185px' }}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
               <option value="ALL">Semua Pembayaran</option>
               <option value="Lunas">Lunas</option>
               <option value="Tempo">Tempo / Utang</option>
-            </select>
+            </SearchableSelect>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {salurCols.hasCustomWidths && (
