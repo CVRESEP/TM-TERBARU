@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ArrowRightCircle, Pencil, Printer, Trash2 } from 'lucide-react';
+import SearchInput from './SearchInput';
 import { formatDateDisplay } from '../utils/currency';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
@@ -55,7 +57,7 @@ export default function PenebusanView({
   const { currentPage, setCurrentPage, totalPages, paginatedData, itemsPerPage, setItemsPerPage } = usePagination(sorted, 10);
 
   return (
-    <div>
+    <div className="fixed-table-page">
       <div className="page-header-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap' }}>
         {/* Bagian Kiri: Ringkasan */}
         <div style={{ flex: '1 1 420px', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px', alignItems: 'center', minWidth: 0 }}>
@@ -122,7 +124,7 @@ export default function PenebusanView({
             </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <button type="button" className="btn-primary" onClick={() => onAddNew('penebusan')}>
-                + Input Penebusan Baru
+                + Tambah Data
               </button>
               {onSyncData && (
                 <button
@@ -132,12 +134,12 @@ export default function PenebusanView({
                   onClick={() => onSyncData('Sinkronisasi Penebusan')}
                   title="Sinkronkan data penebusan dengan database Turso"
                 >
-                  Sinkronkan Data
+                  Sync
                 </button>
               )}
               {onNavigate && (
                 <button type="button" className="btn-primary" style={{ backgroundColor: '#b45309' }} onClick={() => onNavigate('pengeluaran_do')}>
-                  Lanjut ke DO →
+                  DO →
                 </button>
               )}
               {onImportModuleData && (
@@ -173,10 +175,14 @@ export default function PenebusanView({
         )}
 
         <div className="table-toolbar">
-          <input type="text" placeholder="Cari No. DO / Supplier / Pupuk..." className="search-input"
-            value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          <SearchInput
+            placeholder="Cari No. DO / Supplier / Pupuk..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
           <span style={{ fontSize: '13px', color: '#6b7280' }}>Total: <strong>{filtered.length} Penebusan</strong></span>
         </div>
+        <div className="table-scroll-body">
         <table className="data-table">
           <thead>
             <tr>
@@ -201,11 +207,11 @@ export default function PenebusanView({
               <th {...thProps('date')} className="sortable-th text-center" style={{ width: '100px' }}>Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('supplierName')} className="sortable-th" >Supplier <SortIcon colKey="supplierName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('fertilizerName')} className="sortable-th" >Jenis Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th {...thProps('qtyTon')} className="sortable-th text-right" >Qty Penebusan (Ton) <SortIcon colKey="qtyTon" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th className="text-right" >Sudah Di-DO (Ton)</th>
-              <th className="text-right" >Sisa Kuota (Ton)</th>
+              <th {...thProps('qtyTon')} className="sortable-th text-right" >Qty <SortIcon colKey="qtyTon" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th className="text-right" >DO</th>
+              <th className="text-right" >Sisa</th>
               <th {...thProps('totalAmount')} className="sortable-th text-right" >Total Biaya <SortIcon colKey="totalAmount" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th className="text-center" >Aksi</th>
+              <th className="text-center action-col" >Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -237,21 +243,22 @@ export default function PenebusanView({
                   <td className="text-right">{doneTon.toFixed(1)} Ton</td>
                   <td className="text-right" style={{ fontWeight: 700, color: sisaTon > 0 ? '#15803d' : '#9ca3af' }}>{sisaTon.toFixed(1)} Ton</td>
                   <td className="text-right" style={{ fontWeight: 700 }}>{formatRp(item.totalAmount || item.totalCost || 0)}</td>
-                  <td className="text-center" onClick={(e) => e.stopPropagation()}>
-                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                  <td className="text-center action-col" onClick={(e) => e.stopPropagation()}>
+                    <div className="action-group">
                       {sisaTon > 0 && (
                         <button
-                          className="btn-primary"
-                          style={{ fontSize: '11px', padding: '3px 7px', backgroundColor: '#b45309' }}
+                          className="btn-primary action-btn-icon"
+                          style={{ backgroundColor: '#b45309' }}
                           onClick={() => onOpenNextStage('do', item)}
                           title="Lanjut Pengeluaran DO untuk Nomor DO ini"
+                          aria-label="Lanjut DO"
                         >
-                          + Lanjut DO
+                          <ArrowRightCircle size={13} />
                         </button>
                       )}
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onEdit('penebusan', item)}>Edit</button>
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onOpenPrint(item, 'penebusan')}>Cetak</button>
-                      <button className="btn-danger" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onDelete('penebusan', item.id)}>Hapus</button>
+                      <button className="btn-secondary action-btn-icon" onClick={() => onEdit('penebusan', item)} title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                      <button className="btn-secondary action-btn-icon" onClick={() => onOpenPrint(item, 'penebusan')} title="Cetak" aria-label="Cetak"><Printer size={13} /></button>
+                      <button className="btn-danger action-btn-icon" onClick={() => onDelete('penebusan', item.id)} title="Hapus" aria-label="Hapus"><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>
@@ -291,6 +298,7 @@ export default function PenebusanView({
             </tfoot>
           )}
         </table>
+        </div>
         <TablePagination 
           currentPage={currentPage} 
           totalPages={totalPages} 

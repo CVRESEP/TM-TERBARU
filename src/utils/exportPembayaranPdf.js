@@ -172,15 +172,14 @@ export function buildPembayaranReportData({
     summaryCards = [
       { label: 'Total Tagihan Salur', value: formatRpPlain(sumTagihan), tone: 'neutral' },
       { label: 'Total Terbayar', value: formatRpPlain(sumTerbayar), tone: 'green' },
-      { label: 'Net Kekurangan Gabungan', value: formatRpPlain(sumNet), tone: 'orange', sub: `Murni: ${formatRpPlain(sumKurang)}` },
+      { label: 'Kurang Bayar', value: formatRpPlain(sumNet), tone: 'orange', sub: `Murni: ${formatRpPlain(sumKurang)}` },
       { label: 'Total Saldo Deposit', value: formatRpPlain(sumDeposit), tone: 'blue' },
     ];
 
-    headers = ['No', 'Cabang', 'Kode Kios', 'Nama Kios', 'Pemilik', 'Total Tagihan', 'Terbayar', 'Kekurangan Murni', 'Saldo Deposit', 'Net Kekurangan', 'Status'];
+    headers = ['No', 'Cabang', 'Nama Kios', 'Pemilik', 'Total Tagihan', 'Terbayar', 'Kurang Bayar', 'Saldo Deposit', 'Net Kekurangan', 'Status'];
     rows = rekapKiosRows.map((r, idx) => [
       idx + 1,
       r.branch || '-',
-      r.code || '-',
       r.name || '-',
       r.owner || '-',
       formatRpPlain(r.tagihanTotal),
@@ -191,7 +190,7 @@ export function buildPembayaranReportData({
       r.netKekurangan <= 0.01 ? 'Lunas' : 'Belum Lunas',
     ]);
     footRow = [
-      { content: 'TOTAL REKAPITULASI KIOS', colSpan: 5, align: 'right' },
+      { content: 'TOTAL REKAPITULASI KIOS', colSpan: 4, align: 'right' },
       { content: formatRpPlain(sumTagihan), align: 'right' },
       { content: formatRpPlain(sumTerbayar), align: 'right', tone: 'green' },
       { content: formatRpPlain(sumKurang), align: 'right', tone: 'red' },
@@ -254,7 +253,7 @@ export function buildPembayaranReportData({
     summaryCards = [
       { label: 'Total Tagihan Salur', value: formatRpPlain(sumTagihan), tone: 'neutral', sub: `${sortedTagihan.length} Trx • ${sumQty.toFixed(1)} Ton` },
       { label: 'Total Terbayar (Lunas/DP)', value: formatRpPlain(sumTerbayar), tone: 'green' },
-      { label: 'Kekurangan Murni', value: formatRpPlain(sumKurang), tone: 'orange', sub: `Net: ${formatRpPlain(totalNet)}` },
+      { label: 'Kurang Bayar', value: formatRpPlain(sumKurang), tone: 'orange', sub: `Net: ${formatRpPlain(totalNet)}` },
       { label: 'Total Saldo Deposit', value: formatRpPlain(totalDep), tone: 'blue' },
     ];
 
@@ -313,18 +312,24 @@ export function buildPembayaranReportData({
 
 export function buildPembayaranReportHtml(report) {
   const isCenterCol = (idx) => {
-    if (report.activeTabSection === 'rekap_kios') return idx === 0 || idx === 1 || idx === 10;
+    if (report.activeTabSection === 'rekap_kios') return idx === 0 || idx === 1 || idx === 9;
     if (report.activeTabSection === 'riwayat') return idx <= 3;
     return idx <= 2 || idx === 10;
   };
   const isRightCol = (idx) => {
-    if (report.activeTabSection === 'rekap_kios') return idx >= 5 && idx <= 9;
+    if (report.activeTabSection === 'rekap_kios') return idx >= 4 && idx <= 8;
     if (report.activeTabSection === 'riwayat') return idx === 8;
     return idx >= 7 && idx <= 9;
   };
 
+  const isFitContentCol = (idx) =>
+    report.activeTabSection === 'riwayat' && (idx === 1 || idx === 3 || idx === 6);
+
   const headHtml = `<tr>${report.headers
-    .map((h, i) => `<th class="${isCenterCol(i) ? 'tc' : isRightCol(i) ? 'tr' : ''}">${escapeHtml(h)}</th>`)
+    .map((h, i) => {
+      const cls = [isCenterCol(i) ? 'tc' : isRightCol(i) ? 'tr' : '', isFitContentCol(i) ? 'fit' : ''].filter(Boolean).join(' ');
+      return `<th${cls ? ` class="${cls}"` : ''}>${escapeHtml(h)}</th>`;
+    })
     .join('')}</tr>`;
 
   const bodyHtml = report.rows.length
@@ -449,6 +454,7 @@ export function buildPembayaranReportHtml(report) {
     tfoot td { background: #e2e8f0; font-weight: 800; border-top: 2px solid #475569; }
     .tc { text-align: center; }
     .tr { text-align: right; }
+    .fit { width: 1%; white-space: nowrap; }
     .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
     .muted { color: #64748b; font-style: italic; padding: 12px !important; }
     .signatures {
@@ -501,7 +507,7 @@ export function buildPembayaranReportHtml(report) {
     </div>
     <div>
       <div>Diperiksa Oleh,</div>
-      <div class="sig-line">&nbsp;</div>
+      <div class="sig-line">Tamara Oca Viandita</div>
     </div>
     <div>
       <div>Mengetahui,</div>
@@ -620,22 +626,21 @@ export function downloadPembayaranPdf(report) {
     columnStyles = {
       0: { halign: 'center', cellWidth: 9 },
       1: { halign: 'center', cellWidth: 18 },
-      2: { cellWidth: 24 },
+      4: { halign: 'right', cellWidth: 26 },
       5: { halign: 'right', cellWidth: 26 },
       6: { halign: 'right', cellWidth: 26 },
       7: { halign: 'right', cellWidth: 26 },
-      8: { halign: 'right', cellWidth: 26 },
-      9: { halign: 'right', cellWidth: 26, fontStyle: 'bold' },
-      10: { halign: 'center', cellWidth: 20, fontStyle: 'bold' },
+      8: { halign: 'right', cellWidth: 26, fontStyle: 'bold' },
+      9: { halign: 'center', cellWidth: 20, fontStyle: 'bold' },
     };
   } else if (report.activeTabSection === 'riwayat') {
     columnStyles = {
       0: { halign: 'center', cellWidth: 9 },
-      1: { halign: 'center', cellWidth: 21 },
+      1: { halign: 'center', cellWidth: 'wrap' },
       2: { halign: 'center', cellWidth: 18 },
-      3: { halign: 'center', cellWidth: 24 },
-      4: { cellWidth: 28 },
-      6: { cellWidth: 28 },
+      3: { halign: 'center', cellWidth: 'wrap' },
+      4: { cellWidth: 26 },
+      6: { cellWidth: 'wrap' },
       8: { halign: 'right', cellWidth: 28, fontStyle: 'bold' },
     };
   } else {
@@ -705,7 +710,7 @@ export function downloadPembayaranPdf(report) {
   const colW = contentWidth / 3;
   const sigCols = [
     { title: 'Dibuat Oleh,', name: report.exporterName, sub: '' },
-    { title: 'Diperiksa Oleh,', name: '', sub: '' },
+    { title: 'Diperiksa Oleh,', name: 'Tamara Oca Viandita', sub: '' },
     { title: 'Mengetahui,', name: report.directorName || 'Direktur', sub: report.directorName ? 'Direktur' : '' },
   ];
 

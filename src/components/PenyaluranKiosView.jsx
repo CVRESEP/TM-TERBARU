@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Wallet, Pencil, Printer, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import SearchInput from './SearchInput';
 import { formatDateDisplay } from '../utils/currency';
 import ModalKiosHistory from './ModalKiosHistory';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
@@ -77,7 +79,7 @@ export default function PenyaluranKiosView({
   };
 
   return (
-    <div>
+    <div className="fixed-table-page">
       <div className="page-header-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap' }}>
         {/* Bagian Kiri: Ringkasan */}
         <div style={{ flex: '1 1 420px', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px', alignItems: 'center', minWidth: 0 }}>
@@ -157,11 +159,11 @@ export default function PenyaluranKiosView({
             </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <button type="button" className="btn-primary" onClick={() => onAddNew('penyaluran')}>
-                + Input Penyaluran Kios
+                + Tambah Data
               </button>
               {onNavigate && (
                 <button type="button" className="btn-primary" style={{ backgroundColor: '#1d4ed8' }} onClick={() => onNavigate('pembayaran_kios')}>
-                  Lanjut ke Pembayaran →
+                  Pembayaran →
                 </button>
               )}
               {onImportModuleData && (
@@ -187,7 +189,7 @@ export default function PenyaluranKiosView({
                   onClick={() => onSyncData('Sinkronisasi Penyaluran Kios')}
                   title="Sinkronkan seluruh data penyaluran kios dengan database Turso"
                 >
-                  Sinkronkan Data
+                  Sync
                 </button>
               )}
               {onSyncPaymentStatus && (
@@ -228,8 +230,11 @@ export default function PenyaluranKiosView({
 
         <div className="table-toolbar">
           <div style={{ display: 'flex', gap: '8px' }}>
-            <input type="text" placeholder="Cari No. DO / No. Penyaluran / Kios / Pupuk..." className="search-input"
-              value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            <SearchInput
+              placeholder="Cari No. DO / No. Penyaluran / Kios / Pupuk..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
             <SearchableSelect
               style={{ width: '185px' }}
               value={statusFilter}
@@ -250,7 +255,7 @@ export default function PenyaluranKiosView({
           </div>
         </div>
 
-        <div style={{ overflowX: 'auto' }}>
+        <div className="table-scroll-body">
         <table className="data-table" style={{ tableLayout: salurCols.hasCustomWidths ? 'fixed' : undefined }}>
           <thead>
             <tr>
@@ -270,25 +275,25 @@ export default function PenyaluranKiosView({
                   title="Pilih Semua di Halaman Ini"
                 />
               </th>
-              <ResizableTh colKey="no" width={salurCols.colWidths.no || 45} onResizeStart={salurCols.startResize} className="text-center">NO</ResizableTh>
-              <ResizableTh colKey="doNo" width={salurCols.colWidths.doNo} onResizeStart={salurCols.startResize} {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>NO DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
               <ResizableTh colKey="penyaluranNo" width={salurCols.colWidths.penyaluranNo} onResizeStart={salurCols.startResize} {...thProps('penyaluranNo')} className="sortable-th" style={{ backgroundColor: '#eff6ff' }}>NO PENYALURAN <SortIcon colKey="penyaluranNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
               <ResizableTh colKey="date" width={salurCols.colWidths.date || 100} onResizeStart={salurCols.startResize} {...thProps('date')} className="sortable-th text-center">TANGGAL <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
-              <ResizableTh colKey="branch" width={salurCols.colWidths.branch || 90} onResizeStart={salurCols.startResize} {...thProps('branch')} className="sortable-th text-center">KABUPATEN <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
-              <ResizableTh colKey="fertilizerName" width={salurCols.colWidths.fertilizerName} onResizeStart={salurCols.startResize} {...thProps('fertilizerName')} className="sortable-th">NAMA PRODUK <SortIcon colKey="fertilizerName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
-              <ResizableTh colKey="kiosName" width={salurCols.colWidths.kiosName} onResizeStart={salurCols.startResize} {...thProps('kiosName')} className="sortable-th">NAMA KIOS <SortIcon colKey="kiosName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
-              <ResizableTh colKey="driverName" width={salurCols.colWidths.driverName} onResizeStart={salurCols.startResize} {...thProps('driverName')} className="sortable-th">NAMA SOPIR <SortIcon colKey="driverName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
+              {selectedBranch === 'ALL' && (
+                <ResizableTh colKey="branch" width={salurCols.colWidths.branch || 90} onResizeStart={salurCols.startResize} {...thProps('branch')} className="sortable-th text-center">KABUPATEN <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
+              )}
+              <ResizableTh colKey="fertilizerName" width={salurCols.colWidths.fertilizerName} onResizeStart={salurCols.startResize} {...thProps('fertilizerName')} className="sortable-th">PRODUK <SortIcon colKey="fertilizerName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
+              <ResizableTh colKey="kiosName" width={salurCols.colWidths.kiosName} onResizeStart={salurCols.startResize} {...thProps('kiosName')} className="sortable-th">KIOS <SortIcon colKey="kiosName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
+              <ResizableTh colKey="driverName" width={salurCols.colWidths.driverName} onResizeStart={salurCols.startResize} {...thProps('driverName')} className="sortable-th">SOPIR <SortIcon colKey="driverName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
               <ResizableTh colKey="qtyTon" width={salurCols.colWidths.qtyTon} onResizeStart={salurCols.startResize} {...thProps('qtyTon')} className="sortable-th text-right">QTY <SortIcon colKey="qtyTon" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
               <ResizableTh colKey="totalAmount" width={salurCols.colWidths.totalAmount} onResizeStart={salurCols.startResize} {...thProps('totalAmount')} className="sortable-th text-right">TOTAL <SortIcon colKey="totalAmount" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
               <ResizableTh colKey="diBayar" width={salurCols.colWidths.diBayar} onResizeStart={salurCols.startResize} className="text-right">DI BAYAR</ResizableTh>
-              <ResizableTh colKey="bayarTempo" width={salurCols.colWidths.bayarTempo} onResizeStart={salurCols.startResize} className="text-right">TOTAL BAYAR TEMPO</ResizableTh>
-              <ResizableTh colKey="kurangBayar" width={salurCols.colWidths.kurangBayar} onResizeStart={salurCols.startResize} {...thProps('kurangBayar')} className="sortable-th text-right">KURANG BAYAR <SortIcon colKey="kurangBayar" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
-              <ResizableTh colKey="paymentStatus" width={salurCols.colWidths.paymentStatus} onResizeStart={salurCols.startResize} {...thProps('paymentStatus')} className="sortable-th text-center">KETERANGAN <SortIcon colKey="paymentStatus" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
-              <ResizableTh colKey="aksi" width={salurCols.colWidths.aksi} onResizeStart={salurCols.startResize} className="text-center">AKSI</ResizableTh>
+              <ResizableTh colKey="bayarTempo" width={salurCols.colWidths.bayarTempo} onResizeStart={salurCols.startResize} className="text-right">TEMPO</ResizableTh>
+              <ResizableTh colKey="kurangBayar" width={salurCols.colWidths.kurangBayar} onResizeStart={salurCols.startResize} {...thProps('kurangBayar')} className="sortable-th text-right">KURANG <SortIcon colKey="kurangBayar" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
+              <ResizableTh colKey="paymentStatus" width={salurCols.colWidths.paymentStatus} onResizeStart={salurCols.startResize} {...thProps('paymentStatus')} className="sortable-th text-center">STATUS <SortIcon colKey="paymentStatus" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></ResizableTh>
+              <ResizableTh colKey="aksi" width={salurCols.colWidths.aksi} onResizeStart={salurCols.startResize} className="text-center action-col">AKSI</ResizableTh>
             </tr>
           </thead>
           <tbody>
-            {paginatedData.map((item, idx) => {
+            {paginatedData.map((item) => {
               const totalAmt = Number(item.totalAmount || 0);
               const terbayar = item.calculatedTerbayar !== undefined ? item.calculatedTerbayar : 0;
               const dpAmount = Number(item.dpAmount || item.diBayar || 0);
@@ -296,7 +301,6 @@ export default function PenyaluranKiosView({
               const kurangBayar = item.kurangBayar !== undefined ? item.kurangBayar : Math.max(0, totalAmt - terbayar);
               const isLunas = kurangBayar <= 0.01 && totalAmt > 0;
               const pNo = item.penyaluranNo || item.nomorPenyaluran || (item.doNo ? `${item.doNo}-01` : '-');
-              const rowNo = (currentPage - 1) * itemsPerPage + idx + 1;
 
               return (
                 <tr 
@@ -314,11 +318,11 @@ export default function PenyaluranKiosView({
                       }}
                     />
                   </td>
-                  <td className="text-center" style={{ fontWeight: 600, color: '#64748b' }}>{rowNo}</td>
-                  <td style={{ fontWeight: 800, color: '#15803d', fontFamily: 'monospace' }}>{item.doNo || item.doRefId || item.id}</td>
                   <td style={{ fontWeight: 800, color: '#1d4ed8', fontFamily: 'monospace' }}>{pNo}</td>
                   <td className="text-center">{formatDateDisplay(item.date)}</td>
-                  <td className="text-center" style={{ fontWeight: 700 }}>{(item.branch || '').toUpperCase()}</td>
+                  {selectedBranch === 'ALL' && (
+                    <td className="text-center" style={{ fontWeight: 700 }}>{(item.branch || '').toUpperCase()}</td>
+                  )}
                   <td style={{ fontWeight: 600 }}>{item.fertilizerName}</td>
                   <td>
                     <span
@@ -345,32 +349,42 @@ export default function PenyaluranKiosView({
                   <td className="text-right" style={{ color: '#2563eb' }}>{formatRp(bayarTempo)}</td>
                   <td className="text-right" style={{ color: kurangBayar > 0 ? '#dc2626' : '#6b7280', fontWeight: 700 }}>{formatRp(kurangBayar)}</td>
                   <td className="text-center">
-                    <span className={`badge ${isLunas ? 'badge-success' : 'badge-danger'}`} style={{ fontWeight: 700 }}>
-                      {isLunas ? 'LUNAS' : 'BELUM LUNAS'}
+                    <span
+                      title={isLunas ? 'LUNAS' : 'BELUM LUNAS'}
+                      aria-label={isLunas ? 'LUNAS' : 'BELUM LUNAS'}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: isLunas ? '#15803d' : '#dc2626',
+                      }}
+                    >
+                      {isLunas ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
                     </span>
                   </td>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
+                  <td className="action-col" onClick={(e) => e.stopPropagation()}>
+                    <div className="action-group">
                       {!isLunas && onNavigate && (
                         <button 
-                          className="btn-primary" 
-                          style={{ fontSize: '11px', padding: '3px 7px', backgroundColor: '#15803d' }} 
+                          className="btn-primary action-btn-icon" 
+                          style={{ backgroundColor: '#15803d' }} 
                           onClick={() => onNavigate('pembayaran_kios')}
-                          title="Buka Pembayaran Kios untuk melunasi DO ini"
+                          title="Bayar / Buka Pembayaran Kios untuk melunasi DO ini"
+                          aria-label="Bayar"
                         >
-                          Bayar
+                          <Wallet size={13} />
                         </button>
                       )}
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onEdit('penyaluran', item)}>Edit</button>
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onOpenPrint(item, 'penyaluran')}>Cetak SJ</button>
-                      <button className="btn-danger" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onDelete('penyaluran', item.id)}>Hapus</button>
+                      <button className="btn-secondary action-btn-icon" onClick={() => onEdit('penyaluran', item)} title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                      <button className="btn-secondary action-btn-icon" onClick={() => onOpenPrint(item, 'penyaluran')} title="Cetak SJ" aria-label="Cetak SJ"><Printer size={13} /></button>
+                      <button className="btn-danger action-btn-icon" onClick={() => onDelete('penyaluran', item.id)} title="Hapus" aria-label="Hapus"><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>
               );
             })}
             {filtered.length === 0 && (
-              <tr><td colSpan={16} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
+              <tr><td colSpan={selectedBranch === 'ALL' ? 14 : 13} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
                 Belum ada data penyaluran kios.
               </td></tr>
             )}
@@ -379,7 +393,7 @@ export default function PenyaluranKiosView({
             <tfoot>
               {/* BARIS 1: TOTAL HALAMAN INI */}
               <tr style={{ fontWeight: 800, backgroundColor: '#f8fafc', borderTop: '2px solid #cbd5e1' }}>
-                <td colSpan={9} style={{ textAlign: 'right', padding: '8px 14px', color: '#475569' }}>TOTAL HALAMAN INI:</td>
+                <td colSpan={selectedBranch === 'ALL' ? 7 : 6} style={{ textAlign: 'right', padding: '8px 14px', color: '#475569' }}>TOTAL HALAMAN INI:</td>
                 <td className="text-right" style={{ color: '#0284c7' }}>
                   {paginatedData.reduce((s, i) => s + Number(i.qtyTon || i.qty || 0), 0).toFixed(2)}
                 </td>
@@ -399,7 +413,7 @@ export default function PenyaluranKiosView({
               </tr>
               {/* BARIS 2: TOTAL KESELURUHAN */}
               <tr style={{ fontWeight: 900, backgroundColor: '#f1f5f9', borderTop: '1px solid #cbd5e1' }}>
-                <td colSpan={9} style={{ textAlign: 'right', padding: '8px 14px', color: '#0f172a' }}>TOTAL KESELURUHAN:</td>
+                <td colSpan={selectedBranch === 'ALL' ? 7 : 6} style={{ textAlign: 'right', padding: '8px 14px', color: '#0f172a' }}>TOTAL KESELURUHAN:</td>
                 <td className="text-right" style={{ color: '#0369a1' }}>
                   {filtered.reduce((s, i) => s + Number(i.qtyTon || i.qty || 0), 0).toFixed(2)}
                 </td>

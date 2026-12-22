@@ -2,6 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { formatDateDisplay } from '../utils/currency';
 import { getPenyaluranPaymentStats } from '../utils/paymentStats';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
+import ExportMenuButton from './ExportMenuButton';
+import { exportRowsToCsv, exportRowsToExcel, exportRowsToPdf } from '../utils/exportHelper';
 
 export default function ModalKiosHistory({
   kios,
@@ -179,8 +181,8 @@ export default function ModalKiosHistory({
             </div>
           </div>
 
-          {/* TAB BUTTONS */}
-          <div style={{ display: 'flex', gap: '6px', marginBottom: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+          {/* TAB BUTTONS + EKSPORT */}
+          <div style={{ display: 'flex', gap: '6px', marginBottom: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
               className={activeTab === 'salur' ? 'btn-primary' : 'btn-secondary'}
@@ -197,6 +199,55 @@ export default function ModalKiosHistory({
             >
               Pelunasan & Deposit ({combinedHistory.length})
             </button>
+            <div style={{ marginLeft: 'auto' }}>
+              {(() => {
+                const safeKiosName = String(kios.name || 'Kios').replace(/[^a-zA-Z0-9_-]+/g, '_');
+                const todayStr = new Date().toISOString().slice(0, 10);
+                const buildExportRows = () =>
+                  activeTab === 'salur'
+                    ? sortedSalur.map((p) => ({
+                        Tanggal: formatDateDisplay(p.date),
+                        'Nomor DO': p.doNo || '-',
+                        Pupuk: p.fertilizerName || '-',
+                        'Qty (Ton)': Number(p.qtyTon || 0),
+                        'Total Tagihan (Rp)': Number(p.totalTagihanCalc || 0),
+                        'Terbayar (Rp)': Number(p.terbayar || 0),
+                        'Kekurangan (Rp)': Number(p.kurangBayar || 0),
+                        Status: p.paymentStatus || '-',
+                      }))
+                    : sortedHistory.map((log) => ({
+                        Tanggal: formatDateDisplay(log.date),
+                        'Tipe Log': log.logType || '-',
+                        'No. DO Terkait': log.doNo || '-',
+                        'Nominal (Rp)': Number(log.amount || 0),
+                        'Metode / Keterangan': `${log.method ? `[${log.method}] ` : ''}${log.notes || '-'}`,
+                      }));
+                const fileName =
+                  activeTab === 'salur'
+                    ? `Riwayat_Penyaluran_${safeKiosName}_${todayStr}`
+                    : `Riwayat_Pelunasan_Deposit_${safeKiosName}_${todayStr}`;
+                const pdfTitle =
+                  activeTab === 'salur'
+                    ? `Riwayat Penyaluran Pupuk — ${kios.name}`
+                    : `Riwayat Pelunasan & Deposit — ${kios.name}`;
+                return (
+                  <ExportMenuButton
+                    label="Eksport"
+                    buttonStyle={{ fontSize: '12px', padding: '5px 12px' }}
+                    onExportCsv={() => exportRowsToCsv(buildExportRows(), fileName)}
+                    onExportExcel={() => exportRowsToExcel(buildExportRows(), activeTab === 'salur' ? 'Penyaluran' : 'Pelunasan_Deposit', fileName)}
+                    onExportPdf={() =>
+                      exportRowsToPdf({
+                        rows: buildExportRows(),
+                        title: pdfTitle,
+                        subtitle: `${kios.branch || ''} • Dicetak: ${todayStr}`,
+                        fileName,
+                      })
+                    }
+                  />
+                );
+              })()}
+            </div>
           </div>
 
           {/* TAB 1: PENYALURAN DO */}

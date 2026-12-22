@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatCurrencyInput, parseCurrencyInput } from '../utils/currency';
 import { normalizeProductName } from '../utils/dataNormalizer';
 import ExportMenuButton from './ExportMenuButton';
+import SearchInput from './SearchInput';
 import SearchableSelect from './SearchableSelect';
 import { exportRowsToCsv, exportRowsToExcel, exportRowsToPdf } from '../utils/exportHelper';
 
@@ -70,9 +71,7 @@ function YearSearchSelect({ value, onChange, nearYears, allYearsRange }) {
             padding: '6px',
           }}
         >
-          <input
-            type="text"
-            className="search-input"
+          <SearchInput
             placeholder="Ketik tahun (2010-2050)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -356,14 +355,13 @@ export default function EstimasiView({
 
   const buildExportRows = () => {
     const rows = estimationData.items.map((it) => ({
-      Cabang: it.branch,
       Produk: it.productName,
       'Alokasi (Ton)': Number(it.alokasiTon.toFixed(4)),
-      'Target Serapan (Ton)': Number(it.targetTon.toFixed(4)),
+      'Target (Ton)': Number(it.targetTon.toFixed(4)),
       'Harga Beli / Ton': it.buyPrice,
       'Harga Jual / Ton': it.sellPrice,
-      'Tarif Angkut / Ton': Math.round(it.angkutPerTon),
-      'Margin Bersih / Ton': Math.round(it.marginBersihPerTon),
+      'Angkutan / Ton': Math.round(it.angkutPerTon),
+      'Margin / Ton': Math.round(it.marginBersihPerTon),
       'Est. Omzet': Math.round(it.estOmzet),
       'Est. Modal Tebus': Math.round(it.estModalTebus),
       'Est. Margin Kotor': Math.round(it.estMarginKotor),
@@ -371,14 +369,13 @@ export default function EstimasiView({
       'Est. Margin Bersih': Math.round(it.estMarginBersih),
     }));
     rows.push({
-      Cabang: 'TOTAL',
-      Produk: '',
+      Produk: 'TOTAL',
       'Alokasi (Ton)': Number(estimationData.totals.alokasiTon.toFixed(4)),
-      'Target Serapan (Ton)': Number(estimationData.totals.targetTon.toFixed(4)),
+      'Target (Ton)': Number(estimationData.totals.targetTon.toFixed(4)),
       'Harga Beli / Ton': '',
       'Harga Jual / Ton': '',
-      'Tarif Angkut / Ton': '',
-      'Margin Bersih / Ton': '',
+      'Angkutan / Ton': '',
+      'Margin / Ton': '',
       'Est. Omzet': Math.round(estimationData.totals.estOmzet),
       'Est. Modal Tebus': Math.round(estimationData.totals.estModalTebus),
       'Est. Margin Kotor': Math.round(estimationData.totals.estMarginKotor),
@@ -386,13 +383,11 @@ export default function EstimasiView({
       'Est. Margin Bersih': Math.round(estimationData.totals.estMarginBersih),
     });
     rows.push({
-      Cabang: 'EST. BIAYA UMUM',
-      Produk: `Tahun ${selectedYear}`,
+      Produk: `EST. BIAYA UMUM (Tahun ${selectedYear})`,
       'Est. Margin Bersih': -Math.round(estimationData.estBiayaUmum),
     });
     rows.push({
-      Cabang: 'EST. BUDGET / LABA BERSIH',
-      Produk: `Serapan ${absorptionPct}%`,
+      Produk: `EST. BUDGET / LABA BERSIH (Serapan ${absorptionPct}%)`,
       'Est. Margin Bersih': Math.round(estimationData.estLabaBersihAkhir),
     });
     return rows;
@@ -410,7 +405,7 @@ export default function EstimasiView({
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <ExportMenuButton
-            label="Export Data"
+            label="Eksport"
             onExportCsv={() => exportRowsToCsv(buildExportRows(), exportFileName)}
             onExportExcel={() => exportRowsToExcel(buildExportRows(), `Estimasi_${selectedYear}`, exportFileName)}
             onExportPdf={() =>
@@ -424,7 +419,7 @@ export default function EstimasiView({
             }
           />
           <button type="button" className="btn-primary" onClick={() => window.print()}>
-            Cetak Estimasi
+            Cetak
           </button>
         </div>
       </div>
@@ -592,8 +587,8 @@ export default function EstimasiView({
                 <th className="text-right">Target ({absorptionPct}%)</th>
                 <th className="text-right">Harga Beli/Ton</th>
                 <th className="text-right">Harga Jual/Ton</th>
-                <th className="text-right">HPP Angkut/Ton</th>
-                <th className="text-right">Margin Bersih/Ton</th>
+                <th className="text-right">Angkutan/Ton</th>
+                <th className="text-right">Margin/Ton</th>
                 <th className="text-right">Est. Omzet</th>
                 <th className="text-right">Est. Modal Tebus</th>
                 <th className="text-right">Est. Margin Kotor</th>

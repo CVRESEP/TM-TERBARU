@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { formatCurrencyInput, parseCurrencyInput, formatDateDisplay, getCurrentTimeHHMMSS } from '../utils/currency';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
@@ -9,6 +10,7 @@ import SearchableSelect from './SearchableSelect';
 import ModalKasPdfPreview from './ModalKasPdfPreview';
 import { buildKasReportData } from '../utils/exportKasPdf';
 import ExportMenuButton from './ExportMenuButton';
+import SearchInput from './SearchInput';
 import { exportRowsToCsv, exportRowsToExcel } from '../utils/exportHelper';
 
 const DEFAULT_ITEM_RATE = (rateVal = 0, defaultCalc = 'perTon', defaultCap = 8) => ({
@@ -503,7 +505,7 @@ export default function KasAngkutanView({
   const availableDrivers = drivers.filter(d => !d.branch || d.branch.toUpperCase() === kabupaten.toUpperCase() || d.branch === 'ALL');
 
   return (
-    <div>
+    <div className="fixed-table-page">
       <div className="page-header-box">
         <div>
           <h2 className="page-title">Kas Angkutan</h2>
@@ -515,7 +517,7 @@ export default function KasAngkutanView({
             className="btn-primary"
             onClick={() => handleOpenModal()}
           >
-            + Tambah Data Kas Angkutan
+            + Tambah Data
           </button>
           {onTransferKas && (
             <button
@@ -525,11 +527,11 @@ export default function KasAngkutanView({
               onClick={handleOpenTransfer}
               title="Transfer saldo dari Kas Angkutan ke Kas Umum"
             >
-              Transfer ke Kas Umum
+              Transfer Kas
             </button>
           )}
           <ExportMenuButton
-            label="Export Laporan"
+            label="Eksport"
             buttonStyle={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca' }}
             title="Export Laporan Kas Angkutan ke CSV, Excel, atau PDF"
               onExportCsv={() => {
@@ -578,7 +580,7 @@ export default function KasAngkutanView({
               className="btn-secondary"
               onClick={() => setIsMoreMenuOpen((prev) => !prev)}
             >
-              <span>Menu Lainnya</span>
+              <span>Lainnya</span>
               <span style={{ fontSize: '10px' }}>{isMoreMenuOpen ? '▴' : '▾'}</span>
             </button>
             {isMoreMenuOpen && (
@@ -678,16 +680,15 @@ export default function KasAngkutanView({
         )}
 
         <div className="table-toolbar">
-          <input 
-            type="text" 
-            placeholder="Cari No. DO / No. Penyaluran / Kios / Sopir / Uraian..." 
-            className="search-input"
-            value={searchTerm} 
-            onChange={(e) => setSearchTerm(e.target.value)} 
+          <SearchInput
+            placeholder="Cari No. DO / No. Penyaluran / Kios / Sopir / Uraian..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
           />
           <span style={{ fontSize: '13px', color: '#6b7280' }}>Total: <strong>{filtered.length} Data Kas</strong></span>
         </div>
 
+        <div className="table-scroll-body">
         <table className="data-table">
           <thead>
             <tr>
@@ -707,21 +708,19 @@ export default function KasAngkutanView({
                   title="Pilih Semua di Halaman Ini"
                 />
               </th>
-              <th style={{ width: '45px' }} className="text-center">NO</th>
               <th {...thProps('kabupaten')} className="sortable-th text-center">Cabang <SortIcon colKey="kabupaten" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th {...thProps('sortTimestamp')} className="sortable-th text-center">Tanggal &amp; Jam <SortIcon colKey="sortTimestamp" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('sortTimestamp')} className="sortable-th text-center">Tanggal <SortIcon colKey="sortTimestamp" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('type')} className="sortable-th text-center">Tipe <SortIcon colKey="type" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>No. DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('penyaluranNo')} className="sortable-th">No. Penyaluran <SortIcon colKey="penyaluranNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th {...thProps('kiosName')} className="sortable-th">Nama Kios <SortIcon colKey="kiosName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('kiosName')} className="sortable-th">Kios <SortIcon colKey="kiosName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('uraian')} className="sortable-th">Uraian <SortIcon colKey="uraian" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('nominal')} className="sortable-th text-right">Nominal <SortIcon colKey="nominal" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th {...thProps('driverName')} className="sortable-th">Nama Sopir <SortIcon colKey="driverName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('driverName')} className="sortable-th">Sopir <SortIcon colKey="driverName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th className="text-center">Aksi</th>
             </tr>
           </thead>
           <tbody>
-            {paginatedData.map((item, idx) => {
+            {paginatedData.map((item) => {
               const isPemasukan = (item.type || item.transactionType || 'PENGELUARAN') === 'PEMASUKAN';
               const rowBg = selectedIds.includes(item.id) 
                 ? '#fef2f2' 
@@ -751,9 +750,6 @@ export default function KasAngkutanView({
                       }}
                     />
                   </td>
-                  <td className="text-center font-mono" style={{ color: '#64748b', fontWeight: 600 }}>
-                    {(currentPage - 1) * itemsPerPage + idx + 1}
-                  </td>
                   <td className="text-center">
                     <span className={`badge ${(item.kabupaten || item.branch || '').toUpperCase() === 'MAGETAN' ? 'badge-branch-magetan' : 'badge-branch-sragen'}`}>
                       {item.kabupaten || item.branch}
@@ -771,7 +767,6 @@ export default function KasAngkutanView({
                       {item.type || item.transactionType || 'PENGELUARAN'}
                     </span>
                   </td>
-                  <td style={{ fontWeight: 800, color: '#15803d', fontFamily: 'monospace' }}>{item.doNo || '-'}</td>
                   <td style={{ fontWeight: 700, fontFamily: 'monospace' }}>{item.penyaluranNo || '-'}</td>
                   <td style={{ fontWeight: 600 }}>{item.kiosName || '-'}</td>
                   <td style={{ fontSize: '12px' }}>{item.uraian || item.description || '-'}</td>
@@ -781,8 +776,8 @@ export default function KasAngkutanView({
                   <td>{item.driverName || '-'}</td>
                   <td className="text-center" onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => handleOpenModal(item)}>Edit</button>
-                      <button className="btn-danger" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onDeleteKasAngkutan(item.id)}>Hapus</button>
+                      <button className="btn-secondary" style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }} onClick={() => handleOpenModal(item)} title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                      <button className="btn-danger" style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }} onClick={() => onDeleteKasAngkutan(item.id)} title="Hapus" aria-label="Hapus"><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>
@@ -790,7 +785,7 @@ export default function KasAngkutanView({
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={12} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
+                <td colSpan={10} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
                   Belum ada transaksi Kas Angkutan. Klik "+ Tambah Data Kas Angkutan" untuk membuat catatan baru.
                 </td>
               </tr>
@@ -799,7 +794,7 @@ export default function KasAngkutanView({
           {filtered.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: 800, backgroundColor: '#f8fafc', borderTop: '2px solid #cbd5e1' }}>
-                <td colSpan={9} style={{ textAlign: 'right', padding: '10px 14px' }}>
+                <td colSpan={7} style={{ textAlign: 'right', padding: '10px 14px' }}>
                   <span>TOTAL PENGELUARAN: <strong style={{ color: '#dc2626', marginRight: '16px' }}>{formatRp(totalPengeluaran)}</strong></span>
                   <span>TOTAL PEMASUKAN: <strong style={{ color: '#15803d', marginRight: '16px' }}>{formatRp(totalPemasukan)}</strong></span>
                   <span>SALDO KAS ANGKUTAN:</span>
@@ -812,6 +807,7 @@ export default function KasAngkutanView({
             </tfoot>
           )}
         </table>
+        </div>
 
         <TablePagination
           currentPage={currentPage}

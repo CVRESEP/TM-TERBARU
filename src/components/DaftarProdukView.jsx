@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { History, Pencil, Trash2 } from 'lucide-react';
 import ModalPriceHistory from './ModalPriceHistory';
 import ImportModuleButton from './ImportModuleButton';
 import SearchableSelect from './SearchableSelect';
+import SearchInput from './SearchInput';
 import { formatCurrencyInput, parseCurrencyInput } from '../utils/currency';
 
 export default function DaftarProdukView({ 
@@ -156,7 +158,7 @@ export default function DaftarProdukView({
   };
 
   return (
-    <div>
+    <div className="fixed-table-page">
       <div className="page-header-box">
         <div>
           <h2 className="page-title">Daftar Produk &amp; HPP</h2>
@@ -185,10 +187,8 @@ export default function DaftarProdukView({
 
       <div className="table-container">
         <div className="table-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <input 
-            type="text" 
-            placeholder="Cari nama produk / supplier..." 
-            className="search-input" 
+          <SearchInput
+            placeholder="Cari nama produk / supplier..."
             style={{ width: '380px', maxWidth: '100%' }}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -198,6 +198,7 @@ export default function DaftarProdukView({
           </span>
         </div>
 
+        <div className="table-scroll-body">
         <table className="data-table">
           <thead>
             <tr>
@@ -280,29 +281,34 @@ export default function DaftarProdukView({
                   <td style={{ fontWeight: 800, color: marginNet >= 0 ? '#15803d' : '#dc2626', textAlign: 'right' }}>
                     Rp {marginNet.toLocaleString('id-ID')}
                   </td>
-                  <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
+                  <td className="action-col" style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                    <div className="action-group">
                       <button 
-                        className="btn-secondary" 
-                        style={{ fontSize: '11px', padding: '3px 8px', color: '#0369a1', borderColor: '#bae6fd' }} 
+                        className="btn-secondary action-btn-icon" 
+                        style={{ color: '#0369a1', borderColor: '#bae6fd' }} 
                         onClick={() => setHistoryProduct(item)}
                         title="Lihat Riwayat Harga"
+                        aria-label="Riwayat"
                       >
-                        Riwayat
+                        <History size={13} />
                       </button>
                       <button 
                         className="btn-secondary" 
-                        style={{ fontSize: '11px', padding: '3px 8px' }} 
+                        style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }} 
                         onClick={() => handleOpenEdit(item)}
+                        title="Edit"
+                        aria-label="Edit"
                       >
-                        Edit
+                        <Pencil size={13} />
                       </button>
                       <button 
                         className="btn-danger" 
-                        style={{ fontSize: '11px', padding: '3px 8px' }} 
+                        style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }} 
                         onClick={() => onDeleteFertilizer(item.id)}
+                        title="Hapus"
+                        aria-label="Hapus"
                       >
-                        Hapus
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   </td>
@@ -318,6 +324,7 @@ export default function DaftarProdukView({
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* POPUP MODAL RIWAYAT PERUBAHAN HARGA */}

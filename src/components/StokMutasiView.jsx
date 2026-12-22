@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { normalizeProductName } from '../utils/dataNormalizer';
+import SearchInput from './SearchInput';
 
 export default function StokMutasiView({ 
   selectedBranch, 
@@ -150,10 +151,8 @@ export default function StokMutasiView({
           <div className="card-title" style={{ margin: 0 }}>
             Rincian Total Stok & Mutasi Per Produk ({selectedBranch === 'ALL' ? 'Semua Cabang' : `Cabang ${selectedBranch}`})
           </div>
-          <input 
-            type="text" 
-            placeholder="Cari Produk Pupuk..." 
-            className="search-input"
+          <SearchInput
+            placeholder="Cari Produk Pupuk..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />

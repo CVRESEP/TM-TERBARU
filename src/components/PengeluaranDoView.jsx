@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ArrowRightCircle, Pencil, Printer, Trash2 } from 'lucide-react';
+import SearchInput from './SearchInput';
 import { formatDateDisplay } from '../utils/currency';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
@@ -52,7 +54,7 @@ export default function PengeluaranDoView({
   const { currentPage, setCurrentPage, totalPages, paginatedData, itemsPerPage, setItemsPerPage } = usePagination(sorted, 10);
 
   return (
-    <div>
+    <div className="fixed-table-page">
       <div className="page-header-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px', flexWrap: 'wrap' }}>
         {/* Bagian Kiri: Ringkasan */}
         <div style={{ flex: '1 1 420px', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px', alignItems: 'center', minWidth: 0 }}>
@@ -119,7 +121,7 @@ export default function PengeluaranDoView({
             </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <button type="button" className="btn-primary" onClick={() => onAddNew('do')}>
-                + Input Pengeluaran DO
+                + Tambah Data
               </button>
               {onSyncData && (
                 <button
@@ -129,12 +131,12 @@ export default function PengeluaranDoView({
                   onClick={() => onSyncData('Sinkronisasi Pengeluaran DO')}
                   title="Sinkronkan data pengeluaran DO dengan database Turso"
                 >
-                  Sinkronkan Data
+                  Sync
                 </button>
               )}
               {onNavigate && (
                 <button type="button" className="btn-primary" style={{ backgroundColor: '#15803d' }} onClick={() => onNavigate('penyaluran_kios')}>
-                  Lanjut ke Penyaluran →
+                  Penyaluran →
                 </button>
               )}
               {onImportModuleData && (
@@ -170,10 +172,14 @@ export default function PengeluaranDoView({
         )}
 
         <div className="table-toolbar">
-          <input type="text" placeholder="Cari No. DO / Supir / Pupuk..." className="search-input"
-            value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          <SearchInput
+            placeholder="Cari No. DO / Supir / Pupuk..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
           <span style={{ fontSize: '13px', color: '#6b7280' }}>Total: <strong>{filtered.length} DO</strong></span>
         </div>
+        <div className="table-scroll-body">
         <table className="data-table">
           <thead>
             <tr>
@@ -197,10 +203,10 @@ export default function PengeluaranDoView({
               <th {...thProps('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('date')} className="sortable-th text-center" style={{ width: '100px' }}>Tanggal <SortIcon colKey="date" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('fertilizerName')} className="sortable-th" >Jenis Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th {...thProps('qtyTon')} className="sortable-th text-right" >Qty DO (Ton) <SortIcon colKey="qtyTon" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th className="text-right" >Sudah Disalurkan (Ton)</th>
-              <th className="text-right" >Sisa DO Siap Salur (Ton)</th>
-              <th className="text-center" >Aksi</th>
+              <th {...thProps('qtyTon')} className="sortable-th text-right" >Qty <SortIcon colKey="qtyTon" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th className="text-right" >Tersalur</th>
+              <th className="text-right" >Sisa</th>
+              <th className="text-center action-col" >Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -233,21 +239,22 @@ export default function PengeluaranDoView({
                   <td className="text-right" style={{ fontWeight: 700 }}>{Number(item.qtyTon || item.qty || 0).toFixed(1)} Ton</td>
                   <td className="text-right">{salurDariDO.toFixed(1)} Ton</td>
                   <td className="text-right" style={{ fontWeight: 700, color: sisaStokDO > 0 ? '#15803d' : '#9ca3af' }}>{sisaStokDO.toFixed(1)} Ton</td>
-                  <td className="text-center" onClick={(e) => e.stopPropagation()}>
-                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                  <td className="text-center action-col" onClick={(e) => e.stopPropagation()}>
+                    <div className="action-group">
                       {sisaStokDO > 0 && (
                         <button
-                          className="btn-primary"
-                          style={{ fontSize: '11px', padding: '3px 7px', backgroundColor: '#15803d' }}
+                          className="btn-primary action-btn-icon"
+                          style={{ backgroundColor: '#15803d' }}
                           onClick={() => onOpenNextStage('penyaluran', item)}
                           title="Lanjut Penyaluran Ke Kios dari DO ini"
+                          aria-label="Salur Kios"
                         >
-                          + Salur Kios
+                          <ArrowRightCircle size={13} />
                         </button>
                       )}
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onEdit('do', item)}>Edit</button>
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onOpenPrint(item, 'do')}>Cetak</button>
-                      <button className="btn-danger" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onDelete('do', item.id)}>Hapus</button>
+                      <button className="btn-secondary action-btn-icon" onClick={() => onEdit('do', item)} title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                      <button className="btn-secondary action-btn-icon" onClick={() => onOpenPrint(item, 'do')} title="Cetak" aria-label="Cetak"><Printer size={13} /></button>
+                      <button className="btn-danger action-btn-icon" onClick={() => onDelete('do', item.id)} title="Hapus" aria-label="Hapus"><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>
@@ -284,6 +291,7 @@ export default function PengeluaranDoView({
             </tfoot>
           )}
         </table>
+        </div>
         <TablePagination 
           currentPage={currentPage} 
           totalPages={totalPages} 

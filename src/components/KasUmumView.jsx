@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { formatCurrencyInput, parseCurrencyInput, formatDateDisplay, getCurrentTimeHHMMSS } from '../utils/currency';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
@@ -9,6 +10,7 @@ import ModalKasPdfPreview from './ModalKasPdfPreview';
 import { buildKasReportData } from '../utils/exportKasPdf';
 import SearchableSelect from './SearchableSelect';
 import ExportMenuButton from './ExportMenuButton';
+import SearchInput from './SearchInput';
 import { exportRowsToCsv, exportRowsToExcel } from '../utils/exportHelper';
 
 export default function KasUmumView({
@@ -177,7 +179,7 @@ export default function KasUmumView({
   const isBranchLocked = selectedBranch !== 'ALL';
 
   return (
-    <div>
+    <div className="fixed-table-page">
       <div className="page-header-box">
         <div>
           <h2 className="page-title">Kas Umum</h2>
@@ -189,7 +191,7 @@ export default function KasUmumView({
             className="btn-primary"
             onClick={() => handleOpenModal()}
           >
-            + Catat Kas Umum
+            + Tambah Data
           </button>
           {onTransferKas && (
             <button
@@ -199,11 +201,11 @@ export default function KasUmumView({
               onClick={handleOpenTransfer}
               title="Transfer saldo dari Kas Umum ke Kas Angkutan"
             >
-              Transfer ke Kas Angkutan
+              Transfer Kas
             </button>
           )}
           <ExportMenuButton
-            label="Export Laporan"
+            label="Eksport"
             buttonStyle={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca' }}
             title="Export Laporan Kas Umum ke CSV, Excel, atau PDF"
               onExportCsv={() => {
@@ -247,7 +249,7 @@ export default function KasUmumView({
                 className="btn-secondary"
                 onClick={() => setIsMoreMenuOpen((prev) => !prev)}
               >
-                <span>Menu Lainnya</span>
+                <span>Lainnya</span>
                 <span style={{ fontSize: '10px' }}>{isMoreMenuOpen ? '▴' : '▾'}</span>
               </button>
               {isMoreMenuOpen && (
@@ -338,16 +340,15 @@ export default function KasUmumView({
         )}
 
         <div className="table-toolbar">
-          <input 
-            type="text" 
-            placeholder="Cari Kategori / Penerima / Keterangan..." 
-            className="search-input"
-            value={searchTerm} 
-            onChange={(e) => setSearchTerm(e.target.value)} 
+          <SearchInput
+            placeholder="Cari Kategori / Penerima / Keterangan..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
           />
           <span style={{ fontSize: '13px', color: '#6b7280' }}>Total: <strong>{filtered.length} Transaksi Kas</strong></span>
         </div>
 
+        <div className="table-scroll-body">
         <table className="data-table">
           <thead>
             <tr>
@@ -367,9 +368,8 @@ export default function KasUmumView({
                   title="Pilih Semua di Halaman Ini"
                 />
               </th>
-              <th style={{ width: '45px' }} className="text-center">NO</th>
               <th {...thProps('branch')} className="sortable-th text-center">Cabang <SortIcon colKey="branch" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
-              <th {...thProps('sortTimestamp')} className="sortable-th text-center">Tanggal &amp; Jam <SortIcon colKey="sortTimestamp" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
+              <th {...thProps('sortTimestamp')} className="sortable-th text-center">Tanggal <SortIcon colKey="sortTimestamp" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('category')} className="sortable-th">Kategori <SortIcon colKey="category" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('type')} className="sortable-th text-center">Tipe Kas <SortIcon colKey="type" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
               <th {...thProps('recipient')} className="sortable-th">Penerima / Sumber <SortIcon colKey="recipient" sortKey={sortKey} sortDir={sortDir} sortConfigs={sortConfigs} /></th>
@@ -379,7 +379,7 @@ export default function KasUmumView({
             </tr>
           </thead>
           <tbody>
-            {paginatedData.map((item, idx) => (
+            {paginatedData.map((item) => (
               <tr 
                 key={item.id} 
                 style={{ backgroundColor: selectedIds.includes(item.id) ? '#fef2f2' : undefined, cursor: 'pointer' }}
@@ -394,9 +394,6 @@ export default function KasUmumView({
                       setSelectedIds(prev => prev.includes(item.id) ? prev.filter(i => i !== item.id) : [...prev, item.id]);
                     }}
                   />
-                </td>
-                <td className="text-center font-mono" style={{ color: '#64748b', fontWeight: 600 }}>
-                  {(currentPage - 1) * itemsPerPage + idx + 1}
                 </td>
                 <td className="text-center">
                   <span className={`badge ${item.branch === 'Magetan' ? 'badge-branch-magetan' : 'badge-branch-sragen'}`}>{item.branch}</span>
@@ -417,15 +414,15 @@ export default function KasUmumView({
                 <td style={{ fontSize: '12px' }}>{item.uraian || item.notes || item.description || item.catatan || '-'}</td>
                 <td className="text-center" onClick={(e) => e.stopPropagation()}>
                   <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
-                    <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => handleOpenModal(item)}>Edit</button>
-                    <button className="btn-danger" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onDeleteKasUmum(item.id)}>Hapus</button>
+                    <button className="btn-secondary" style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }} onClick={() => handleOpenModal(item)} title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                    <button className="btn-danger" style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }} onClick={() => onDeleteKasUmum(item.id)} title="Hapus" aria-label="Hapus"><Trash2 size={13} /></button>
                   </div>
                 </td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={10} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
+                <td colSpan={9} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
                   Belum ada transaksi Kas Umum. Klik "+ Catat Kas Umum" untuk membuat catatan baru.
                 </td>
               </tr>
@@ -434,7 +431,7 @@ export default function KasUmumView({
           {filtered.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: 800, backgroundColor: '#f8fafc', borderTop: '2px solid #cbd5e1' }}>
-                <td colSpan={7} style={{ textAlign: 'right', padding: '10px 14px' }}>TOTAL SALDO KAS UMUM:</td>
+                <td colSpan={6} style={{ textAlign: 'right', padding: '10px 14px' }}>TOTAL SALDO KAS UMUM:</td>
                 <td className="text-right" style={{
                   color: filtered.reduce((s, i) => s + (i.type === 'Pemasukan' ? Number(i.amount || 0) : -Number(i.amount || 0)), 0) >= 0 ? '#15803d' : '#dc2626'
                 }}>
@@ -445,6 +442,7 @@ export default function KasUmumView({
             </tfoot>
           )}
         </table>
+        </div>
 
         <TablePagination
           currentPage={currentPage}

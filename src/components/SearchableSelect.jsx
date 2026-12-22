@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import SearchInput from './SearchInput';
 
 function extractOptionsFromChildren(children) {
   const list = [];
@@ -291,10 +292,8 @@ export default function SearchableSelect({
         >
           {/* KOTAK PENCARIAN DI DALAM DROPDOWN */}
           <div style={{ padding: '6px', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }}>
-            <input
+            <SearchInput
               ref={searchInputRef}
-              type="text"
-              className="search-input"
               placeholder={searchPlaceholder}
               value={searchText}
               onChange={(e) => {

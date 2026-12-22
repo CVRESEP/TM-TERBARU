@@ -207,8 +207,8 @@ const buildKasAngkutanData = (sortedItems) => {
     }
 
     const cabang = item.kabupaten || item.branch || '-';
-    const refDo = [item.doNo, item.penyaluranNo].filter(Boolean).join(' / ') || '-';
-    const pihak = [item.kiosName, item.driverName].filter(Boolean).join(' — ') || '-';
+    const refDo = item.penyaluranNo || '-';
+    const pihak = item.driverName || '-';
     const uraian = item.uraian || item.notes || '-';
 
     return {
@@ -260,7 +260,7 @@ const buildKasAngkutanData = (sortedItems) => {
     rekapHeaders: ['No', 'Komponen Biaya Angkutan', 'Total Pengeluaran', 'Porsi'],
     rekapRows,
     rekapEmptyText: 'Tidak ada pengeluaran beban angkutan pada periode ini.',
-    ledgerHeaders: ['No', 'Tanggal', 'Cabang', 'No. DO / Salur', 'Kios / Sopir', 'Uraian', 'Debit (Masuk)', 'Kredit (Keluar)', 'Saldo'],
+    ledgerHeaders: ['No', 'Tanggal', 'Cabang', 'No. Penyaluran', 'Sopir', 'Uraian', 'Debit (Masuk)', 'Kredit (Keluar)', 'Saldo'],
     ledgerRows,
     ledgerEmptyText: 'Tidak ada transaksi kas angkutan pada filter ini.',
   };

@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import DateInputDdmmyyyy, { getTodayDdmmyyyy, isoToDdmmyyyy, parseDdmmyyyyToIso } from './DateInputDdmmyyyy';
 import ExportMenuButton from './ExportMenuButton';
+import SearchInput from './SearchInput';
 import SearchableSelect from './SearchableSelect';
 import { exportRowsToCsv, exportRowsToExcel, exportRowsToPdf } from '../utils/exportHelper';
 import { normalizeProductName } from '../utils/dataNormalizer';
@@ -1029,15 +1031,15 @@ export default function AlokasiView({
             {activeSubTab === 'alokasi' ? (
               <>
                 <button type="button" className="btn-secondary" onClick={() => setIsHistoryModalOpen(true)}>
-                  Riwayat Perubahan ({filteredHistory.length})
+                  Riwayat ({filteredHistory.length})
                 </button>
                 <ExportMenuButton
-                  label="Export Data"
+                  label="Eksport"
                   onExportCsv={handleExportCsv}
                   onExportExcel={handleExportExcel}
                   onExportPdf={handleExportPdf}
                 />
-                <button type="button" className="btn-primary" onClick={openAddModal}>+ Input Data Alokasi</button>
+                <button type="button" className="btn-primary" onClick={openAddModal}>+ Tambah Data</button>
               </>
             ) : (
               <ExportMenuButton
@@ -1504,9 +1506,7 @@ export default function AlokasiView({
           <div className="table-container" style={{ marginBottom: '14px' }}>
             <div className="table-toolbar" style={{ borderBottom: 'none' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <input
-                  type="text"
-                  className="search-input"
+                <SearchInput
                   placeholder="Cari Nama Kios / Kecamatan..."
                   value={realisasiSearch}
                   onChange={(e) => setRealisasiSearch(e.target.value)}
@@ -1581,7 +1581,7 @@ export default function AlokasiView({
                   <span style={{ fontWeight: 800, color: isGrand ? '#0f172a' : '#166534' }}>
                     {formatNum(real)}
                   </span>
-                  <span style={{ color: '#475569', fontWeight: 600 }}>
+                  <span style={{ color: '#475569', fontWeight: 700 }}>
                     /{formatNum(alok)}
                   </span>
                   <span style={{ marginLeft: '5px', fontWeight: 700, color: pctColor }}>
@@ -1650,7 +1650,7 @@ export default function AlokasiView({
                                     {isCollapsed ? '▸' : '▾'}
                                   </span>
                                   Kec. {grp.kecamatan}
-                                  <span style={{ marginLeft: '8px', fontSize: '11px', color: '#15803d', fontWeight: 600 }}>
+                                  <span style={{ marginLeft: '8px', fontSize: '11px', color: '#15803d', fontWeight: 700 }}>
                                     • {grp.kiosRows.length} Kios
                                   </span>
                                 </td>
@@ -1855,8 +1855,8 @@ export default function AlokasiView({
                 </td>
                 <td className="text-center">
                   <div style={{ display: 'inline-flex', gap: '4px' }}>
-                    <button type="button" className="btn-secondary" onClick={() => openEditModal(row)}>Edit</button>
-                    <button type="button" className="btn-danger" onClick={() => handleDeleteRow(row)}>Hapus</button>
+                    <button type="button" className="btn-secondary" style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }} onClick={() => openEditModal(row)} title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                    <button type="button" className="btn-danger" style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }} onClick={() => handleDeleteRow(row)} title="Hapus" aria-label="Hapus"><Trash2 size={13} /></button>
                   </div>
                 </td>
               </tr>

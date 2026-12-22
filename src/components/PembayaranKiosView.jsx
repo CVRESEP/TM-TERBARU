@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Wallet, Coins, Pencil, Trash2, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import ModalKiosHistory from './ModalKiosHistory';
 import ModalDetailTransaksi from './ModalDetailTransaksi';
 import TablePagination from './TablePagination';
@@ -15,6 +16,7 @@ import DateInputDdmmyyyy, { getTodayDdmmyyyy, isoToDdmmyyyy, parseDdmmyyyyToIso 
 import ModalPembayaranPdfPreview from './ModalPembayaranPdfPreview';
 import { buildPembayaranReportData } from '../utils/exportPembayaranPdf';
 import ExportMenuButton from './ExportMenuButton';
+import SearchInput from './SearchInput';
 import { exportRowsToCsv, exportRowsToExcel } from '../utils/exportHelper';
 
 export default function PembayaranKiosView({
@@ -487,7 +489,7 @@ export default function PembayaranKiosView({
   };
 
   return (
-    <div>
+    <div className="fixed-table-page">
       {/* Header Info */}
       <div className="page-header-box">
         <div>
@@ -509,10 +511,10 @@ export default function PembayaranKiosView({
             style={{ backgroundColor: '#1d4ed8', height: '36px', padding: '0 14px', fontSize: '12.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}
             onClick={() => handleOpenDeposit()}
           >
-            + Catat Deposit Kios
+            Terima Deposit
           </button>
           <ExportMenuButton
-            label="Export Laporan"
+            label="Eksport"
             buttonStyle={{ backgroundColor: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', height: '36px', padding: '0 14px', fontSize: '12.5px', fontWeight: 700 }}
             title="Export Laporan Pembayaran Kios (sesuai tab & filter aktif) ke CSV, Excel, atau PDF"
               onExportCsv={() => {
@@ -667,7 +669,7 @@ export default function PembayaranKiosView({
               style={{ height: '36px', padding: '0 14px', fontSize: '12.5px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               onClick={() => setIsMoreMenuOpen((prev) => !prev)}
             >
-              <span>Menu Lainnya</span>
+              <span>Lainnya</span>
               <span style={{ fontSize: '10px' }}>{isMoreMenuOpen ? '▴' : '▾'}</span>
             </button>
 
@@ -783,10 +785,8 @@ export default function PembayaranKiosView({
         const renderSearchToolbar = (countLabel) => (
           <div className="table-toolbar">
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input
-                type="text"
+              <SearchInput
                 placeholder="Cari No. DO / No. Penyaluran / Kios..."
-                className="search-input"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -823,21 +823,20 @@ export default function PembayaranKiosView({
             )}
           </div>
           {renderSearchToolbar(<>Rekap per Kios: <strong>{filteredKiosks.length} Kios</strong></>)}
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll-body">
           <table className="data-table" style={{ tableLayout: rekapCols.hasCustomWidths ? 'fixed' : undefined }}>
             <thead>
               <tr>
                 <ResizableTh colKey="branch" width={rekapCols.colWidths.branch} onResizeStart={rekapCols.startResize}>Cabang</ResizableTh>
-                <ResizableTh colKey="code" width={rekapCols.colWidths.code} onResizeStart={rekapCols.startResize}>Kode Kios</ResizableTh>
-                <ResizableTh colKey="name" width={rekapCols.colWidths.name} onResizeStart={rekapCols.startResize}>Nama Kios Pengecer</ResizableTh>
+                <ResizableTh colKey="name" width={rekapCols.colWidths.name} onResizeStart={rekapCols.startResize}>Kios</ResizableTh>
                 <ResizableTh colKey="owner" width={rekapCols.colWidths.owner} onResizeStart={rekapCols.startResize}>Pemilik</ResizableTh>
                 <ResizableTh colKey="tagihan" width={rekapCols.colWidths.tagihan} onResizeStart={rekapCols.startResize}>Total Tagihan</ResizableTh>
                 <ResizableTh colKey="terbayar" width={rekapCols.colWidths.terbayar} onResizeStart={rekapCols.startResize}>Terbayar</ResizableTh>
-                <ResizableTh colKey="kurang" width={rekapCols.colWidths.kurang} onResizeStart={rekapCols.startResize}>Kekurangan Pembayaran</ResizableTh>
+                <ResizableTh colKey="kurang" width={rekapCols.colWidths.kurang} onResizeStart={rekapCols.startResize}>Kurang Bayar</ResizableTh>
                 <ResizableTh colKey="deposit" width={rekapCols.colWidths.deposit} onResizeStart={rekapCols.startResize}>Saldo Deposit</ResizableTh>
                 <ResizableTh colKey="opsi" width={rekapCols.colWidths.opsi} onResizeStart={rekapCols.startResize} style={{ backgroundColor: '#eff6ff', color: '#1e40af' }}>Opsi Deposit Kios</ResizableTh>
                 <ResizableTh colKey="net" width={rekapCols.colWidths.net} onResizeStart={rekapCols.startResize}>Net Kekurangan</ResizableTh>
-                <ResizableTh colKey="status" width={rekapCols.colWidths.status} onResizeStart={rekapCols.startResize}>Status Keuangan</ResizableTh>
+                <ResizableTh colKey="status" width={rekapCols.colWidths.status} onResizeStart={rekapCols.startResize}>Status</ResizableTh>
                 <ResizableTh colKey="aksi" width={rekapCols.colWidths.aksi} onResizeStart={rekapCols.startResize}>Aksi Cepat Per Kios</ResizableTh>
               </tr>
             </thead>
@@ -861,7 +860,6 @@ export default function PembayaranKiosView({
                     className="table-row-hover"
                   >
                     <td><span className={`badge ${kios.branch === 'Magetan' ? 'badge-branch-magetan' : 'badge-branch-sragen'}`}>{kios.branch}</span></td>
-                    <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{kios.code || kios.id}</td>
                     <td>
                       <span
                         style={{
@@ -922,23 +920,25 @@ export default function PembayaranKiosView({
                       )}
                       {depositTotal > 0 && <span className="badge badge-info">Deposit: {formatRp(depositTotal)}</span>}
                     </td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <div style={{ display: 'flex', gap: '4px' }}>
+                    <td className="action-col" onClick={(e) => e.stopPropagation()}>
+                      <div className="action-group">
                         <button
-                          className="btn-primary"
-                          style={{ fontSize: '11px', padding: '4px 8px', backgroundColor: '#15803d' }}
+                          className="btn-primary action-btn-icon"
+                          style={{ backgroundColor: '#15803d' }}
                           onClick={() => handleOpenPayment(kios.id)}
                           title="Terima Pelunasan Tagihan Kios Ini"
+                          aria-label="Pelunasan"
                         >
-                          + Pelunasan
+                          <Wallet size={13} />
                         </button>
                         <button
-                          className="btn-primary"
-                          style={{ fontSize: '11px', padding: '4px 8px', backgroundColor: '#1d4ed8' }}
+                          className="btn-primary action-btn-icon"
+                          style={{ backgroundColor: '#1d4ed8' }}
                           onClick={() => handleOpenDeposit(kios.id)}
                           title="Tambah Deposit Khusus Kios Ini"
+                          aria-label="Deposit"
                         >
-                          + Deposit
+                          <Coins size={13} />
                         </button>
                       </div>
                     </td>
@@ -946,13 +946,13 @@ export default function PembayaranKiosView({
                 );
               })}
               {filteredKiosks.length === 0 && (
-                <tr><td colSpan={12} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>Tidak ada data kios.</td></tr>
+                <tr><td colSpan={11} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>Tidak ada data kios.</td></tr>
               )}
             </tbody>
             {filteredKiosks.length > 0 && (
               <tfoot>
                 <tr style={{ fontWeight: 800, backgroundColor: '#f8fafc', borderTop: '2px solid #cbd5e1' }}>
-                  <td colSpan={4} style={{ textAlign: 'right', padding: '10px 14px' }}>TOTAL REKAP KIOS:</td>
+                  <td colSpan={3} style={{ textAlign: 'right', padding: '10px 14px' }}>TOTAL REKAP KIOS:</td>
                   <td>{formatRp(totalTagihanSemua)}</td>
                   <td style={{ color: '#15803d' }}>{formatRp(totalTerbayarSemua)}</td>
                   <td style={{ color: '#dc2626' }}>{formatRp(totalPiutangTempoSemua)}</td>
@@ -985,21 +985,21 @@ export default function PembayaranKiosView({
             )}
           </div>
           {renderSearchToolbar(<>Tagihan per No. DO: <strong>{filteredPenyaluran.length} DO</strong></>)}
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll-body">
           <table className="data-table" style={{ tableLayout: tagihanCols.hasCustomWidths ? 'fixed' : undefined }}>
             <thead>
               <tr>
                 <ResizableTh colKey="branch" width={tagihanCols.colWidths.branch} onResizeStart={tagihanCols.startResize} {...thTagihan('branch')} className="sortable-th">Cabang <SortIcon colKey="branch" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
-                <ResizableTh colKey="doNo" width={tagihanCols.colWidths.doNo} onResizeStart={tagihanCols.startResize} {...thTagihan('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="doNo" width={tagihanCols.colWidths.doNo} onResizeStart={tagihanCols.startResize} {...thTagihan('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>No DO <SortIcon colKey="doNo" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
                 <ResizableTh colKey="penyaluranNo" width={tagihanCols.colWidths.penyaluranNo} onResizeStart={tagihanCols.startResize} {...thTagihan('penyaluranNo')} className="sortable-th" style={{ backgroundColor: '#eff6ff' }}>No. Penyaluran <SortIcon colKey="penyaluranNo" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
                 <ResizableTh colKey="date" width={tagihanCols.colWidths.date} onResizeStart={tagihanCols.startResize} {...thTagihan('date')} className="sortable-th">Tanggal <SortIcon colKey="date" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
-                <ResizableTh colKey="kiosName" width={tagihanCols.colWidths.kiosName} onResizeStart={tagihanCols.startResize} {...thTagihan('kiosName')} className="sortable-th">Kios Tujuan <SortIcon colKey="kiosName" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
-                <ResizableTh colKey="fertilizerName" width={tagihanCols.colWidths.fertilizerName} onResizeStart={tagihanCols.startResize} {...thTagihan('fertilizerName')} className="sortable-th">Jenis Pupuk <SortIcon colKey="fertilizerName" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="kiosName" width={tagihanCols.colWidths.kiosName} onResizeStart={tagihanCols.startResize} {...thTagihan('kiosName')} className="sortable-th">Kios <SortIcon colKey="kiosName" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="fertilizerName" width={tagihanCols.colWidths.fertilizerName} onResizeStart={tagihanCols.startResize} {...thTagihan('fertilizerName')} className="sortable-th">Produk <SortIcon colKey="fertilizerName" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
                 <ResizableTh colKey="qtyTon" width={tagihanCols.colWidths.qtyTon} onResizeStart={tagihanCols.startResize} {...thTagihan('qtyTon')} className="sortable-th">Qty (Ton) <SortIcon colKey="qtyTon" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
-                <ResizableTh colKey="totalAmount" width={tagihanCols.colWidths.totalAmount} onResizeStart={tagihanCols.startResize} {...thTagihan('totalAmount')} className="sortable-th">Total Tagihan <SortIcon colKey="totalAmount" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="totalAmount" width={tagihanCols.colWidths.totalAmount} onResizeStart={tagihanCols.startResize} {...thTagihan('totalAmount')} className="sortable-th">Total <SortIcon colKey="totalAmount" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
                 <ResizableTh colKey="terbayar" width={tagihanCols.colWidths.terbayar} onResizeStart={tagihanCols.startResize} {...thTagihan('terbayar')} className="sortable-th">Terbayar (Rp) <SortIcon colKey="terbayar" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
-                <ResizableTh colKey="kurangBayar" width={tagihanCols.colWidths.kurangBayar} onResizeStart={tagihanCols.startResize} {...thTagihan('kurangBayar')} className="sortable-th">Kekurangan Pembayaran <SortIcon colKey="kurangBayar" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
-                <ResizableTh colKey="paymentStatus" width={tagihanCols.colWidths.paymentStatus} onResizeStart={tagihanCols.startResize} {...thTagihan('paymentStatus')} className="sortable-th">Status Pembayaran <SortIcon colKey="paymentStatus" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="kurangBayar" width={tagihanCols.colWidths.kurangBayar} onResizeStart={tagihanCols.startResize} {...thTagihan('kurangBayar')} className="sortable-th">Kurang Bayar <SortIcon colKey="kurangBayar" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
+                <ResizableTh colKey="paymentStatus" width={tagihanCols.colWidths.paymentStatus} onResizeStart={tagihanCols.startResize} {...thTagihan('paymentStatus')} className="sortable-th">Status <SortIcon colKey="paymentStatus" sortKey={sortKeyTagihan} sortDir={sortDirTagihan} sortConfigs={sortConfigsTagihan} /></ResizableTh>
                 <ResizableTh colKey="aksi" width={tagihanCols.colWidths.aksi} onResizeStart={tagihanCols.startResize}>Aksi Per Kios / DO</ResizableTh>
               </tr>
             </thead>
@@ -1044,31 +1044,62 @@ export default function PembayaranKiosView({
                     <td>{formatRp(stats.totalTagihan)}</td>
                     <td style={{ color: '#15803d', fontWeight: 600 }}>{formatRp(stats.terbayar)}</td>
                     <td style={{ color: stats.sisa > 0 ? '#dc2626' : '#6b7280', fontWeight: 700 }}>{formatRp(stats.sisa)}</td>
-                    <td>
-                      <span className={`badge ${stats.statusDisplay === 'Lunas' ? 'badge-success' : stats.statusDisplay === 'Dicicil' ? 'badge-info' : 'badge-warning'}`}>
-                        {stats.statusDisplay}
-                      </span>
+                    <td className="text-center">
+                      {stats.statusDisplay === 'Lunas' ? (
+                        <span
+                          title="Lunas"
+                          aria-label="Lunas"
+                          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#15803d' }}
+                        >
+                          <CheckCircle2 size={16} />
+                        </span>
+                      ) : stats.statusDisplay === 'Dicicil' ? (
+                        <span
+                          title="Dicicil"
+                          aria-label="Dicicil"
+                          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#0369a1' }}
+                        >
+                          <Clock size={16} />
+                        </span>
+                      ) : (
+                        <span
+                          title={stats.statusDisplay || 'Tempo / Belum Lunas'}
+                          aria-label={stats.statusDisplay || 'Tempo / Belum Lunas'}
+                          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#d97706' }}
+                        >
+                          <AlertCircle size={16} />
+                        </span>
+                      )}
                     </td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <div style={{ display: 'flex', gap: '4px' }}>
+                    <td className="action-col" onClick={(e) => e.stopPropagation()}>
+                      <div className="action-group">
                         {stats.sisa > 0 ? (
                           <button
-                            className="btn-primary"
-                            style={{ fontSize: '11px', padding: '3px 7px', backgroundColor: '#15803d' }}
+                            className="btn-primary action-btn-icon"
+                            style={{ backgroundColor: '#15803d' }}
                             onClick={() => handleOpenPayment(item.kiosId, item)}
+                            title="Pelunasan Tagihan DO Ini"
+                            aria-label="Pelunasan"
                           >
-                            Pelunasan →
+                            <Wallet size={13} />
                           </button>
                         ) : (
-                          <span style={{ fontSize: '11px', color: '#15803d', fontWeight: 700, alignSelf: 'center' }}>Lunas</span>
+                          <span
+                            title="Sudah Lunas"
+                            aria-label="Sudah Lunas"
+                            style={{ display: 'inline-flex', alignItems: 'center', color: '#15803d', padding: '0 4px' }}
+                          >
+                            <CheckCircle2 size={15} />
+                          </span>
                         )}
                         <button
-                          className="btn-secondary"
-                          style={{ fontSize: '11px', padding: '3px 7px', color: '#1d4ed8', borderColor: '#93c5fd' }}
+                          className="btn-secondary action-btn-icon"
+                          style={{ color: '#1d4ed8', borderColor: '#93c5fd' }}
                           onClick={() => handleOpenDeposit(item.kiosId, item.doNo)}
                           title="Tambah Deposit Terkait DO Ini"
+                          aria-label="Deposit"
                         >
-                          + Deposit
+                          <Coins size={13} />
                         </button>
                       </div>
                     </td>
@@ -1176,7 +1207,7 @@ export default function PembayaranKiosView({
           )}
 
           {renderSearchToolbar(<>Riwayat Pelunasan &amp; Deposit: <strong>{riwayatLogs.length} Log</strong></>)}
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll-body">
           <table className="data-table" style={{ tableLayout: riwayatCols.hasCustomWidths ? 'fixed' : undefined }}>
             <thead>
               <tr>
@@ -1200,10 +1231,10 @@ export default function PembayaranKiosView({
                 <ResizableTh colKey="id" width={riwayatCols.colWidths.id} onResizeStart={riwayatCols.startResize} {...thRiwayat('id')} className="sortable-th">ID Log <SortIcon colKey="id" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
                 <ResizableTh colKey="logCategory" width={riwayatCols.colWidths.logCategory} onResizeStart={riwayatCols.startResize} {...thRiwayat('logCategory')} className="sortable-th">Tipe <SortIcon colKey="logCategory" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
                 <ResizableTh colKey="sortTimestamp" width={riwayatCols.colWidths.date} onResizeStart={riwayatCols.startResize} {...thRiwayat('sortTimestamp')} className="sortable-th">Tanggal &amp; Jam <SortIcon colKey="sortTimestamp" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
-                <ResizableTh colKey="kiosName" width={riwayatCols.colWidths.kiosName} onResizeStart={riwayatCols.startResize} {...thRiwayat('kiosName')} className="sortable-th">Nama Kios <SortIcon colKey="kiosName" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
+                <ResizableTh colKey="kiosName" width={riwayatCols.colWidths.kiosName} onResizeStart={riwayatCols.startResize} {...thRiwayat('kiosName')} className="sortable-th">Kios <SortIcon colKey="kiosName" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
                 <ResizableTh colKey="doNo" width={riwayatCols.colWidths.doNo} onResizeStart={riwayatCols.startResize} {...thRiwayat('doNo')} className="sortable-th" style={{ backgroundColor: '#dcfce7' }}>Nomor DO <SortIcon colKey="doNo" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
                 <ResizableTh colKey="amount" width={riwayatCols.colWidths.amount} onResizeStart={riwayatCols.startResize} {...thRiwayat('amount')} className="sortable-th">Nominal (Rp) <SortIcon colKey="amount" sortKey={sortKeyRiwayat} sortDir={sortDirRiwayat} sortConfigs={sortConfigsRiwayat} /></ResizableTh>
-                <ResizableTh colKey="notes" width={riwayatCols.colWidths.notes} onResizeStart={riwayatCols.startResize}>Metode / Keterangan</ResizableTh>
+                <ResizableTh colKey="notes" width={riwayatCols.colWidths.notes} onResizeStart={riwayatCols.startResize}>Keterangan</ResizableTh>
                 <ResizableTh colKey="aksi" width={riwayatCols.colWidths.aksi} onResizeStart={riwayatCols.startResize}>Aksi</ResizableTh>
               </tr>
             </thead>
@@ -1254,23 +1285,25 @@ export default function PembayaranKiosView({
                   <td style={{ fontSize: '12px' }}>
                     {log.method ? `[${log.method}] ` : ''}{log.notes || '-'}
                   </td>
-                  <td onClick={(e) => e.stopPropagation()}>
+                  <td className="action-col" onClick={(e) => e.stopPropagation()}>
                     {!log.isDirectTrx && (
-                      <div style={{ display: 'flex', gap: '4px' }}>
+                      <div className="action-group">
                         <button
-                          className="btn-secondary"
-                          style={{ fontSize: '11px', padding: '3px 7px', backgroundColor: '#f1f5f9', color: '#0f172a', fontWeight: 600 }}
+                          className="btn-secondary action-btn-icon"
+                          style={{ backgroundColor: '#f1f5f9', color: '#0f172a' }}
                           onClick={() => handleOpenEditLog(log)}
                           title="Edit Catatan Pembayaran Ini"
+                          aria-label="Edit"
                         >
-                           Edit
+                          <Pencil size={13} />
                         </button>
                         <button
-                          className="btn-danger"
-                          style={{ fontSize: '11px', padding: '3px 7px' }}
+                          className="btn-danger action-btn-icon"
                           onClick={() => log.logCategory === 'Pelunasan' ? onDeletePayment(log.id) : onDeleteDeposit(log.id)}
+                          title="Hapus"
+                          aria-label="Hapus"
                         >
-                          Hapus
+                          <Trash2 size={13} />
                         </button>
                       </div>
                     )}

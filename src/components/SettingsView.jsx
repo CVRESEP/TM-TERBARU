@@ -1,22 +1,21 @@
 import React, { useState, useEffect } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { DEFAULT_SETTINGS, DEFAULT_USERS } from '../data/initialData';
 import ModalNotification from './ModalNotification';
 import ModalUser from './ModalUser';
 import SearchableSelect from './SearchableSelect';
 import { syncDataToTurso, fetchDataFromTurso } from '../services/tursoService';
 
-const SECTIONS = ['profil', 'menu', 'header1', 'header2', 'header3', 'akun', 'migrasi', 'backup', 'turso'];
+const SECTIONS = ['profil', 'menu', 'headers', 'akun', 'migrasi', 'backup', 'turso'];
 
 const sectionLabels = {
   profil:  '1. Profil Usaha & Cabang',
   menu:    '2. Judul Menu Navigasi',
-  header1: '3. Header Tabel: Penebusan',
-  header2: '4. Header Tabel: Pengeluaran DO',
-  header3: '5. Header Tabel: Penyaluran Kios',
-  akun:    '6. Pengelolaan Akun Pengguna',
-  migrasi: '7. Mode Migrasi Data',
-  backup:  '8. Backup & Mutasi Data',
-  turso:   '9. Turso DB & Cloud',
+  headers: '3. Header Tabel Transaksi',
+  akun:    '4. Pengelolaan Akun Pengguna',
+  migrasi: '5. Mode Migrasi Data',
+  backup:  '6. Backup & Mutasi Data',
+  turso:   '7. Turso DB & Cloud',
 };
 
 // Reusable field row
@@ -46,6 +45,7 @@ export default function SettingsView({
   onImportData,
 }) {
   const [activeSection, setActiveSection] = useState('profil');
+  const [activeHeaderTab, setActiveHeaderTab] = useState('penebusan');
   const [formData, setFormData] = useState({ ...DEFAULT_SETTINGS, ...settings });
   const [isDirty, setIsDirty] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -157,19 +157,51 @@ export default function SettingsView({
         </div>
       </div>
 
-      {/* Section Tab Nav */}
-      <div style={{ display: 'flex', gap: '4px', marginBottom: '14px', flexWrap: 'wrap' }}>
-        {SECTIONS.map(sec => (
-          <button
-            key={sec}
-            className={activeSection === sec ? 'btn-primary' : 'btn-secondary'}
-            onClick={() => setActiveSection(sec)}
-            style={{ fontSize: '12px', padding: '5px 12px' }}
-          >
-            {sectionLabels[sec]}
-          </button>
-        ))}
-      </div>
+      {/* Layout Side Menu Bar + Konten Pengaturan */}
+      <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        {/* Side Menu Bar */}
+        <aside
+          className="card"
+          style={{
+            flex: '0 0 240px',
+            padding: '8px',
+            marginBottom: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '4px',
+            position: 'sticky',
+            top: '70px',
+          }}
+        >
+          {SECTIONS.map((sec) => {
+            const isActive = activeSection === sec;
+            return (
+              <button
+                key={sec}
+                type="button"
+                onClick={() => setActiveSection(sec)}
+                style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '8px 12px',
+                  fontSize: '12.5px',
+                  fontWeight: isActive ? 700 : 600,
+                  borderRadius: '6px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  backgroundColor: isActive ? '#15803d' : 'transparent',
+                  color: isActive ? '#ffffff' : '#334155',
+                  transition: 'background-color 0.15s ease, color 0.15s ease',
+                }}
+              >
+                {sectionLabels[sec]}
+              </button>
+            );
+          })}
+        </aside>
+
+        {/* Konten Section Aktif */}
+        <div style={{ flex: '1 1 560px', minWidth: 0 }}>
 
       {/* ─── SECTION 1: PROFIL USAHA ─── */}
       {activeSection === 'profil' && (
@@ -268,48 +300,89 @@ export default function SettingsView({
         </div>
       )}
 
-      {/* ─── SECTION 3: HEADER PENEBUSAN ─── */}
-      {activeSection === 'header1' && (
+      {/* ─── SECTION 3: HEADER TABEL TRANSAKSI (DIKELOMPOKKAN) ─── */}
+      {activeSection === 'headers' && (
         <div className="card">
-          <div className="card-title">Header Kolom Tabel: {formData.stage1Name || 'Penebusan'}</div>
-          <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '12px' }}>
-            Kolom <strong>Nomor DO</strong> adalah kolom tetap (tidak dapat diubah namanya) karena berfungsi sebagai kunci seluruh transaksi.
+          <div className="card-title">Pengaturan Header Kolom Tabel Transaksi</div>
+          <div style={{ display: 'flex', gap: '6px', marginBottom: '14px', flexWrap: 'wrap' }}>
+            {[
+              { id: 'penebusan', label: formData.stage1Name || 'Penebusan' },
+              { id: 'do', label: formData.stage2Name || 'Pengeluaran DO' },
+              { id: 'penyaluran', label: formData.stage3Name || 'Penyaluran Kios' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={activeHeaderTab === tab.id ? 'btn-primary' : 'btn-secondary'}
+                style={{ fontSize: '12px', padding: '5px 12px' }}
+                onClick={() => setActiveHeaderTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
-          <div className="form-row">
-            <FieldRow label="Header: Cabang" settingKey="thPenebusanBranch" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Tanggal" settingKey="thPenebusanDate" formData={formData} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <FieldRow label="Header: Supplier" settingKey="thPenebusanSupplier" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Jenis Pupuk" settingKey="thPenebusanFertilizer" formData={formData} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <FieldRow label="Header: Qty Penebusan (Ton)" settingKey="thPenebusanQty" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Sudah Di-DO (Ton)" settingKey="thPenebusanTaken" formData={formData} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <FieldRow label="Header: Sisa Kuota (Ton)" settingKey="thPenebusanRemaining" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Total Biaya" settingKey="thPenebusanAmount" formData={formData} onChange={handleChange} />
-          </div>
-        </div>
-      )}
 
-      {/* ─── SECTION 4: HEADER DO ─── */}
-      {activeSection === 'header2' && (
-        <div className="card">
-          <div className="card-title">Header Kolom Tabel: {formData.stage2Name || 'Pengeluaran DO'}</div>
-          <div className="form-row">
-            <FieldRow label="Header: Cabang" settingKey="thDoBranch" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Tanggal" settingKey="thDoDate" formData={formData} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <FieldRow label="Header: Jenis Pupuk" settingKey="thDoFertilizer" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Qty Diambil (Ton)" settingKey="thDoQty" formData={formData} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <FieldRow label="Header: Supir & Truk" settingKey="thDoDriver" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Gudang Tujuan" settingKey="thDoWarehouse" formData={formData} onChange={handleChange} />
-          </div>
+          {activeHeaderTab === 'penebusan' && (
+            <>
+              <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '12px' }}>
+                Kolom <strong>Nomor DO</strong> adalah kolom tetap (tidak dapat diubah namanya) karena berfungsi sebagai kunci seluruh transaksi.
+              </div>
+              <div className="form-row">
+                <FieldRow label="Header: Cabang" settingKey="thPenebusanBranch" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Tanggal" settingKey="thPenebusanDate" formData={formData} onChange={handleChange} />
+              </div>
+              <div className="form-row">
+                <FieldRow label="Header: Supplier" settingKey="thPenebusanSupplier" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Jenis Pupuk" settingKey="thPenebusanFertilizer" formData={formData} onChange={handleChange} />
+              </div>
+              <div className="form-row">
+                <FieldRow label="Header: Qty Penebusan (Ton)" settingKey="thPenebusanQty" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Sudah Di-DO (Ton)" settingKey="thPenebusanTaken" formData={formData} onChange={handleChange} />
+              </div>
+              <div className="form-row">
+                <FieldRow label="Header: Sisa Kuota (Ton)" settingKey="thPenebusanRemaining" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Total Biaya" settingKey="thPenebusanAmount" formData={formData} onChange={handleChange} />
+              </div>
+            </>
+          )}
+
+          {activeHeaderTab === 'do' && (
+            <>
+              <div className="form-row">
+                <FieldRow label="Header: Cabang" settingKey="thDoBranch" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Tanggal" settingKey="thDoDate" formData={formData} onChange={handleChange} />
+              </div>
+              <div className="form-row">
+                <FieldRow label="Header: Jenis Pupuk" settingKey="thDoFertilizer" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Qty Diambil (Ton)" settingKey="thDoQty" formData={formData} onChange={handleChange} />
+              </div>
+              <div className="form-row">
+                <FieldRow label="Header: Supir & Truk" settingKey="thDoDriver" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Gudang Tujuan" settingKey="thDoWarehouse" formData={formData} onChange={handleChange} />
+              </div>
+            </>
+          )}
+
+          {activeHeaderTab === 'penyaluran' && (
+            <>
+              <div className="form-row">
+                <FieldRow label="Header: Cabang" settingKey="thSalurBranch" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Tanggal" settingKey="thSalurDate" formData={formData} onChange={handleChange} />
+              </div>
+              <div className="form-row">
+                <FieldRow label="Header: Kios Tujuan" settingKey="thSalurKios" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Jenis Pupuk" settingKey="thSalurFertilizer" formData={formData} onChange={handleChange} />
+              </div>
+              <div className="form-row">
+                <FieldRow label="Header: Qty Tersalur (Ton)" settingKey="thSalurQty" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Harga / Ton" settingKey="thSalurPrice" formData={formData} onChange={handleChange} />
+              </div>
+              <div className="form-row">
+                <FieldRow label="Header: Total Tagihan" settingKey="thSalurAmount" formData={formData} onChange={handleChange} />
+                <FieldRow label="Header: Status Pembayaran" settingKey="thSalurPayment" formData={formData} onChange={handleChange} />
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -344,28 +417,7 @@ export default function SettingsView({
         </div>
       )}
 
-      {/* ─── SECTION 5: HEADER PENYALURAN ─── */}
-      {activeSection === 'header3' && (
-        <div className="card">
-          <div className="card-title">Header Kolom Tabel: {formData.stage3Name || 'Penyaluran Kios'}</div>
-          <div className="form-row">
-            <FieldRow label="Header: Cabang" settingKey="thSalurBranch" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Tanggal" settingKey="thSalurDate" formData={formData} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <FieldRow label="Header: Kios Tujuan" settingKey="thSalurKios" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Jenis Pupuk" settingKey="thSalurFertilizer" formData={formData} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <FieldRow label="Header: Qty Tersalur (Ton)" settingKey="thSalurQty" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Harga / Ton" settingKey="thSalurPrice" formData={formData} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <FieldRow label="Header: Total Tagihan" settingKey="thSalurAmount" formData={formData} onChange={handleChange} />
-            <FieldRow label="Header: Status Pembayaran" settingKey="thSalurPayment" formData={formData} onChange={handleChange} />
-          </div>
-        </div>
-      )}
+
 
       {/* ─── SECTION 6: PENGELOLAAN AKUN ─── */}
       {activeSection === 'akun' && (
@@ -425,18 +477,22 @@ export default function SettingsView({
                       <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
                         <button
                           className="btn-secondary"
-                          style={{ fontSize: '11px', padding: '2px 6px' }}
+                          style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }}
                           onClick={() => handleOpenEditUser(user)}
+                          title="Edit"
+                          aria-label="Edit"
                         >
-                          Edit
+                          <Pencil size={13} />
                         </button>
                         {!isSelf && (
                           <button
                             className="btn-danger"
-                            style={{ fontSize: '11px', padding: '2px 6px' }}
+                            style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center' }}
                             onClick={() => handleDeleteUserConfirm(user)}
+                            title="Hapus"
+                            aria-label="Hapus"
                           >
-                            Hapus
+                            <Trash2 size={13} />
                           </button>
                         )}
                       </div>
@@ -970,12 +1026,7 @@ export default function SettingsView({
           </div>
         </div>
       )}
-
-      {/* Bottom save bar */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', margin: '16px 0' }}>
-        {saved && <span style={{ fontSize: '13px', color: '#15803d', fontWeight: 700, alignSelf: 'center' }}>Pengaturan berhasil disimpan!</span>}
-        <button type="button" className="btn-secondary" onClick={handleReset}>Reset Default</button>
-        <button type="button" className="btn-primary" onClick={handleSave}>Simpan Pengaturan</button>
+        </div>
       </div>
 
       <ModalUser

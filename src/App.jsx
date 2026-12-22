@@ -18,6 +18,7 @@ import KasUmumView from './components/KasUmumView';
 import EstimasiView from './components/EstimasiView';
 import ModalTransaction from './components/ModalTransaction';
 import PrintPreviewModal from './components/PrintPreviewModal';
+import ModalPdfPreview from './components/ModalPdfPreview';
 import ModalNotification from './components/ModalNotification';
 import ImportProgressModal from './components/ImportProgressModal';
 import SyncProgressModal from './components/SyncProgressModal';
@@ -80,17 +81,74 @@ const SESSION_KEY = 'tani_makmur_baru_session';
 const LAST_ACTIVITY_KEY = 'tani_makmur_last_activity';
 const LOGIN_AT_KEY = 'tani_makmur_login_at';
 
+const TAB_TO_PATH = {
+  dashboard: '/dashboard',
+  penebusan: '/penebusan',
+  pengeluaran_do: '/pengeluaran-do',
+  penyaluran_kios: '/penyaluran-kios',
+  pembayaran_kios: '/pembayaran-kios',
+  kas_angkutan: '/kas-angkutan',
+  kas_umum: '/kas-umum',
+  stok_mutasi: '/stok-mutasi',
+  produk: '/produk',
+  master_data: '/master-data',
+  alokasi: '/alokasi',
+  estimasi: '/estimasi',
+  laporan: '/laporan',
+  settings: '/pengaturan',
+};
+
+const PATH_TO_TAB = Object.fromEntries(
+  Object.entries(TAB_TO_PATH).map(([tab, path]) => [path, tab])
+);
+
+const getTabFromPathname = (pathname) => {
+  const normalized = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (normalized === '/') return null;
+  return PATH_TO_TAB[normalized] || null;
+};
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [justLoggedIn, setJustLoggedIn] = useState(false);
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState('');
-  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('tani_makmur_last_tab') || 'dashboard');
+  const [activeTab, setActiveTabState] = useState(
+    () => getTabFromPathname(window.location.pathname) || localStorage.getItem('tani_makmur_last_tab') || 'dashboard'
+  );
   const [activeReportTab, setActiveReportTab] = useState('harian');
   const [activePembayaranTab, setActivePembayaranTab] = useState('tagihan_do');
   const [activeMasterTab, setActiveMasterTab] = useState('kios');
   const [activeAlokasiTab, setActiveAlokasiTab] = useState('alokasi');
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const lastActivityAtRef = useRef(Date.now());
+
+  const setActiveTab = React.useCallback((nextTab) => {
+    setActiveTabState((prevTab) => {
+      const resolved = typeof nextTab === 'function' ? nextTab(prevTab) : nextTab;
+      if (!resolved || resolved === prevTab) return prevTab;
+      const targetPath = TAB_TO_PATH[resolved] || '/dashboard';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ tab: resolved }, '', targetPath);
+      }
+      return resolved;
+    });
+  }, []);
+
+  useEffect(() => {
+    const initialPath = TAB_TO_PATH[activeTab] || '/dashboard';
+    if (window.location.pathname !== initialPath) {
+      window.history.replaceState({ tab: activeTab }, '', initialPath);
+    }
+
+    const handlePopState = () => {
+      const tabFromUrl = getTabFromPathname(window.location.pathname) || 'dashboard';
+      setActiveTabState(tabFromUrl);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!justLoggedIn) return;
@@ -2526,6 +2584,7 @@ export default function App() {
         isOpen={isPrintModalOpen} onClose={() => setIsPrintModalOpen(false)}
         printData={printData} printType={printType}
       />
+      <ModalPdfPreview />
 
       {/* GLOBAL CUSTOM CONFIRM / ALERT NOTIFICATION */}
       {confirmConfig && (

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { User, LogOut, Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import { resolveBranchCompanyName } from '../utils/companySettings';
 
 const ROLE_LABELS = {
@@ -45,8 +46,10 @@ export default function TopNavbar({
   const [now, setNow] = useState(() => Date.now());
   const [openMenu, setOpenMenu] = useState(null);
   const [openSubMenu, setOpenSubMenu] = useState(null);
+  const [openProfileMenu, setOpenProfileMenu] = useState(false);
   const loginAtRef = React.useRef(Date.now());
   const navRef = React.useRef(null);
+  const profileRef = React.useRef(null);
 
   useEffect(() => {
     const handleOutside = (e) => {
@@ -54,11 +57,15 @@ export default function TopNavbar({
         setOpenMenu(null);
         setOpenSubMenu(null);
       }
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setOpenProfileMenu(false);
+      }
     };
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
         setOpenMenu(null);
         setOpenSubMenu(null);
+        setOpenProfileMenu(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -187,318 +194,391 @@ export default function TopNavbar({
   const elSecs = elapsedSec % 60;
   const timerStr = `${String(elHours).padStart(2, '0')}:${String(elMins).padStart(2, '0')}:${String(elSecs).padStart(2, '0')}`;
 
+  const profileDisplayName = settings?.userProfiles?.[currentUser?.id || currentUser?.username]?.name || currentUser?.name || '';
+  const profileJabatan = settings?.userProfiles?.[currentUser?.id || currentUser?.username]?.jabatan || '';
+
   return (
     <header className="app-header">
-      {/* Top Bar */}
-      <div className="top-bar" style={{ gap: '16px', flexWrap: 'wrap' }}>
-        <div className="brand-area" style={{ flex: '1 1 240px', minWidth: 0 }}>
-          <h1>{resolveBranchCompanyName(settings, selectedBranch, 'UD TANI MAKMUR BARU')}</h1>
-          <p>{settings.appSubtitle || 'Sistem Informasi Distribusi Pupuk Bersubsidi'}</p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {/* Realtime Turso Cloud Indicator */}
-          {tursoSyncState && (
-            <button
-              type="button"
-              onClick={onManualSync}
-              title={
-                tursoSyncState?.status === 'syncing'
-                  ? 'Sedang sinkronisasi data dengan Turso Cloud...'
-                  : tursoSyncState?.status === 'error'
-                  ? `Koneksi Turso bermasalah: ${tursoSyncState.errorMessage || 'Klik untuk coba lagi'}`
-                  : `Terhubung realtime ke Turso Cloud. Terakhir sinkron: ${tursoSyncState?.lastSyncedAt ? new Date(tursoSyncState.lastSyncedAt).toLocaleTimeString('id-ID') : 'Baru saja'}. Klik untuk sinkron manual.`
-              }
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                height: '42px',
-                boxSizing: 'border-box',
-                backgroundColor: tursoSyncState?.status === 'error' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255, 255, 255, 0.1)',
-                border: `1px solid ${tursoSyncState?.status === 'error' ? '#ef4444' : tursoSyncState?.status === 'syncing' ? '#eab308' : '#22c55e'}`,
-                borderRadius: '6px',
-                padding: '0 12px',
-                cursor: 'pointer',
-                fontSize: '12px',
-                color: '#ffffff',
-                fontWeight: 600,
-                outline: 'none',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <span style={{
-                width: '7px',
-                height: '7px',
-                borderRadius: '50%',
-                backgroundColor: tursoSyncState?.status === 'error' ? '#ef4444' : tursoSyncState?.status === 'syncing' ? '#eab308' : '#22c55e',
-                display: 'inline-block',
-                boxShadow: tursoSyncState?.status === 'connected' ? '0 0 6px #22c55e' : 'none'
-              }} />
-              <span>
-                {tursoSyncState?.status === 'syncing' ? 'Sinkron...' : tursoSyncState?.status === 'error' ? 'Turso Offline' : 'Turso Realtime'}
-              </span>
-            </button>
-          )}
-          {/* Branch Switcher — disabled for admin */}
-          <div className="branch-selector" style={{ opacity: isAdminLocked ? 0.6 : 1, height: '42px', boxSizing: 'border-box', borderRadius: '6px', padding: '0 6px' }}>
-            <span className="branch-label">Cabang:</span>
-            <button 
-              className={`branch-btn ${selectedBranch === 'ALL' ? 'active' : ''}`}
-              onClick={() => handleBranchChange('ALL')}
-              disabled={isAdminLocked}
-              title={isAdminLocked ? 'Admin hanya bisa akses cabang sendiri' : ''}
-            >
-              Semua
-            </button>
-            <button 
-              className={`branch-btn ${selectedBranch === branch1 ? 'active' : ''}`}
-              onClick={() => handleBranchChange(branch1)}
-              disabled={isAdminLocked && currentUser?.branch !== branch1}
-            >
-              {branch1}
-            </button>
-            <button 
-              className={`branch-btn ${selectedBranch === branch2 ? 'active' : ''}`}
-              onClick={() => handleBranchChange(branch2)}
-              disabled={isAdminLocked && currentUser?.branch !== branch2}
-            >
-              {branch2}
-            </button>
+      {/* Top Bar: Single-row Brand + Controls + Nav + Profile */}
+      <div className="top-bar" style={{ gap: '12px', flexWrap: 'wrap', padding: '8px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flex: '1 1 100%', minWidth: 0, flexWrap: 'wrap' }}>
+          <div className="brand-area" style={{ flexShrink: 0 }}>
+            <h1 style={{ fontSize: '16px', lineHeight: 1.2 }}>{resolveBranchCompanyName(settings, selectedBranch, 'UD TANI MAKMUR BARU')}</h1>
+            <p style={{ fontSize: '11px' }}>{settings.appSubtitle || 'Sistem Informasi Distribusi Pupuk Bersubsidi'}</p>
           </div>
 
-          {/* Login Duration Timer */}
-          <div
-            title={`Sudah login selama ${timerStr}. Auto-logout setelah ${idleMinutes} menit tidak digunakan (batas server 8 jam).`}
-            style={{
-              height: '42px',
-              boxSizing: 'border-box',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              backgroundColor: 'rgba(255, 255, 255, 0.1)',
-              border: '1px solid rgba(255, 255, 255, 0.22)',
-              borderRadius: '6px',
-              padding: '0 12px',
-              textAlign: 'right',
-              lineHeight: 1.2,
-            }}
-          >
-            <div style={{ fontSize: '13px', fontWeight: 800, color: '#ffffff', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.5px' }}>
-              {timerStr}
-            </div>
-            <div style={{ fontSize: '10px', color: '#bbf7d0', fontWeight: 600 }}>
-              Timer {idleMinutes} menit apabila tidak digunakan
-            </div>
-          </div>
-
-          {/* User Badge & Logout */}
-          {currentUser && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* Turso Icon + Timer + Cabang + Menu Bar + Profil sejajar di kanan */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {/* Realtime Turso Cloud Icon Only */}
+            {tursoSyncState && (
               <button
                 type="button"
-                onClick={onOpenProfile}
-                title="Klik untuk lihat dan lengkapi informasi akun"
+                onClick={onManualSync}
+                aria-label={
+                  tursoSyncState?.status === 'syncing'
+                    ? 'Turso Cloud: Sedang sinkronisasi'
+                    : tursoSyncState?.status === 'error'
+                    ? 'Turso Cloud: Offline / Bermasalah'
+                    : 'Turso Cloud: Terhubung Realtime'
+                }
+                title={
+                  tursoSyncState?.status === 'syncing'
+                    ? 'Sedang sinkronisasi data dengan Turso Cloud...'
+                    : tursoSyncState?.status === 'error'
+                    ? `Koneksi Turso bermasalah: ${tursoSyncState.errorMessage || 'Klik untuk coba lagi'}`
+                    : `Terhubung realtime ke Turso Cloud. Terakhir sinkron: ${tursoSyncState?.lastSyncedAt ? new Date(tursoSyncState.lastSyncedAt).toLocaleTimeString('id-ID') : 'Baru saja'}. Klik untuk sinkron manual.`
+                }
                 style={{
-                  height: '42px',
-                  boxSizing: 'border-box',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center',
-                  backgroundColor: '#1a4d2e',
-                  border: '1px solid #22c55e',
-                  borderRadius: '6px',
-                  padding: '0 12px',
-                  textAlign: 'right',
-                  cursor: 'pointer',
-                  transition: 'background-color 0.16s ease, transform 0.14s ease',
-                }}
-              >
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#ffffff' }}>
-                  {settings?.userProfiles?.[currentUser.id || currentUser.username]?.name || currentUser.name}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end' }}>
-                  {settings?.userProfiles?.[currentUser.id || currentUser.username]?.jabatan && (
-                    <span style={{ fontSize: '10px', color: '#dcfce7', fontWeight: 600 }}>
-                      {settings.userProfiles[currentUser.id || currentUser.username].jabatan} •
-                    </span>
-                  )}
-                  <span style={{
-                    backgroundColor: roleInfo?.bg, color: roleInfo?.color,
-                    padding: '1px 5px', borderRadius: '2px',
-                    fontWeight: 700, fontSize: '10px',
-                  }}>
-                    {roleInfo?.label}
-                  </span>
-                  {isAdminLocked && (
-                    <span style={{ fontSize: '10px', color: '#86efac' }}>
-                      ({currentUser.branch})
-                    </span>
-                  )}
-                </div>
-              </button>
-              <button
-                onClick={onLogout}
-                style={{
-                  height: '42px',
-                  boxSizing: 'border-box',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: 'transparent',
-                  border: '1px solid #ef4444',
-                  color: '#fca5a5',
-                  padding: '0 14px',
-                  borderRadius: '6px',
+                  width: '36px',
+                  height: '36px',
+                  boxSizing: 'border-box',
+                  backgroundColor:
+                    tursoSyncState?.status === 'error'
+                      ? 'rgba(239, 68, 68, 0.2)'
+                      : tursoSyncState?.status === 'syncing'
+                      ? 'rgba(234, 179, 8, 0.16)'
+                      : 'rgba(34, 197, 94, 0.15)',
+                  border: `1px solid ${
+                    tursoSyncState?.status === 'error'
+                      ? '#ef4444'
+                      : tursoSyncState?.status === 'syncing'
+                      ? '#eab308'
+                      : '#22c55e'
+                  }`,
+                  borderRadius: '50%',
                   cursor: 'pointer',
-                  fontSize: '12px',
-                  fontWeight: 600,
+                  color:
+                    tursoSyncState?.status === 'error'
+                      ? '#fca5a5'
+                      : tursoSyncState?.status === 'syncing'
+                      ? '#fde047'
+                      : '#4ade80',
+                  outline: 'none',
+                  transition: 'all 0.2s ease',
+                  boxShadow:
+                    tursoSyncState?.status === 'connected'
+                      ? '0 0 8px rgba(34, 197, 94, 0.35)'
+                      : 'none',
                 }}
               >
-                Keluar
+                {tursoSyncState?.status === 'error' ? (
+                  <CloudOff size={16} />
+                ) : tursoSyncState?.status === 'syncing' ? (
+                  <RefreshCw size={16} />
+                ) : (
+                  <Cloud size={16} />
+                )}
+              </button>
+            )}
+
+            {/* Login Duration Timer (di sebelah kiri cabang) */}
+            <div
+              title={`Sudah login selama ${timerStr}. Auto-logout setelah ${idleMinutes} menit tidak digunakan (batas server 8 jam).`}
+              style={{
+                height: '36px',
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                border: '1px solid rgba(255, 255, 255, 0.22)',
+                borderRadius: '6px',
+                padding: '0 10px',
+                textAlign: 'right',
+                lineHeight: 1.15,
+              }}
+            >
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#ffffff', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.4px' }}>
+                {timerStr}
+              </div>
+              <div style={{ fontSize: '9.5px', color: '#bbf7d0', fontWeight: 600 }}>
+                Idle {idleMinutes}m
+              </div>
+            </div>
+
+            {/* Branch Switcher — disabled for admin */}
+            <div className="branch-selector" style={{ opacity: isAdminLocked ? 0.6 : 1, height: '36px', boxSizing: 'border-box', borderRadius: '6px', padding: '0 6px' }}>
+              <span className="branch-label">Cabang:</span>
+              <button 
+                className={`branch-btn ${selectedBranch === 'ALL' ? 'active' : ''}`}
+                onClick={() => handleBranchChange('ALL')}
+                disabled={isAdminLocked}
+                title={isAdminLocked ? 'Admin hanya bisa akses cabang sendiri' : ''}
+              >
+                Semua
+              </button>
+              <button 
+                className={`branch-btn ${selectedBranch === branch1 ? 'active' : ''}`}
+                onClick={() => handleBranchChange(branch1)}
+                disabled={isAdminLocked && currentUser?.branch !== branch1}
+              >
+                {branch1}
+              </button>
+              <button 
+                className={`branch-btn ${selectedBranch === branch2 ? 'active' : ''}`}
+                onClick={() => handleBranchChange(branch2)}
+                disabled={isAdminLocked && currentUser?.branch !== branch2}
+              >
+                {branch2}
               </button>
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* TOP MENU BAR (RINGKAS & TERKELOMPOK) */}
-      <nav className="top-menu-bar" ref={navRef}>
-        <button
-          type="button"
-          className={`menu-item ${activeTab === 'dashboard' ? 'active' : ''}`}
-          onClick={() => handleSelectTab('dashboard')}
-        >
-          Dashboard
-        </button>
-
-        {menuGroups.map((group) => {
-          const isGroupActive = group.items.some((it) => it.id === activeTab);
-          const isOpen = openMenu === group.id;
-          return (
-            <div key={group.id} className="nav-dropdown">
+            {/* TOP MENU BAR SEJAJAR DENGAN BRAND */}
+            <nav className="top-menu-bar" ref={navRef}>
               <button
                 type="button"
-                className={`menu-item ${isGroupActive ? 'active' : ''}`}
-                onClick={() => {
-                  setOpenMenu((prev) => (prev === group.id ? null : group.id));
-                  setOpenSubMenu(null);
-                }}
-                aria-expanded={isOpen}
+                className={`menu-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+                onClick={() => handleSelectTab('dashboard')}
               >
-                {group.label} {isOpen ? '▴' : '▾'}
+                Dashboard
               </button>
-              {isOpen && (
-                <div className="dropdown-menu">
-                  {group.items.map((item) => {
-                    if (Array.isArray(item.subItems) && item.subItems.length > 0) {
-                      const isParentActive = activeTab === item.id;
-                      const isSubOpen = openSubMenu === item.id;
-                      return (
-                        <div
-                          key={item.id}
-                          style={{ position: 'relative' }}
-                          onMouseEnter={() => setOpenSubMenu(item.id)}
-                          onMouseLeave={() => setOpenSubMenu(null)}
-                        >
+
+              {menuGroups.map((group) => {
+                const isGroupActive = group.items.some((it) => it.id === activeTab);
+                const isOpen = openMenu === group.id;
+                return (
+                  <div
+                    key={group.id}
+                    className="nav-dropdown"
+                    onMouseEnter={() => {
+                      setOpenMenu(group.id);
+                      setOpenSubMenu(null);
+                    }}
+                    onMouseLeave={() => {
+                      setOpenMenu(null);
+                      setOpenSubMenu(null);
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className={`menu-item ${isGroupActive ? 'active' : ''}`}
+                      onClick={() => {
+                        setOpenMenu((prev) => (prev === group.id ? null : group.id));
+                        setOpenSubMenu(null);
+                      }}
+                      aria-expanded={isOpen}
+                    >
+                      {group.label} {isOpen ? '▴' : '▾'}
+                    </button>
+                  {isOpen && (
+                    <div className="dropdown-menu">
+                      {group.items.map((item) => {
+                        if (Array.isArray(item.subItems) && item.subItems.length > 0) {
+                          const isParentActive = activeTab === item.id;
+                          const isSubOpen = openSubMenu === item.id;
+                          return (
+                            <div
+                              key={item.id}
+                              style={{ position: 'relative' }}
+                              onMouseEnter={() => setOpenSubMenu(item.id)}
+                              onMouseLeave={() => setOpenSubMenu(null)}
+                            >
+                              <button
+                                type="button"
+                                className={`dropdown-item ${isParentActive ? 'active' : ''}`}
+                                onClick={() =>
+                                  handleSelectTab(
+                                    item.id,
+                                    null,
+                                    item.id === 'pembayaran_kios' ? 'tagihan_do' : null,
+                                    item.id === 'master_data' ? 'kios' : null,
+                                    item.id === 'alokasi' ? 'alokasi' : null
+                                  )
+                                }
+                                aria-expanded={isSubOpen}
+                              >
+                                <span>{item.label}</span>
+                                <span style={{ fontSize: '11px', marginLeft: '10px', opacity: 0.85 }}>
+                                  {isSubOpen ? '▾' : '▸'}
+                                </span>
+                              </button>
+                              {isSubOpen && (
+                                <div
+                                  className="dropdown-menu"
+                                  style={{
+                                    position: 'absolute',
+                                    top: 0,
+                                    left: '100%',
+                                    marginLeft: '2px',
+                                    minWidth: '220px',
+                                    zIndex: 1400,
+                                  }}
+                                >
+                                  {item.subItems.map((sub) => {
+                                    const subKey = sub.pembayaranKey || sub.masterKey || sub.alokasiKey;
+                                    const isSubActive =
+                                      activeTab === sub.id &&
+                                      (sub.pembayaranKey
+                                        ? activePembayaranTab === sub.pembayaranKey
+                                        : sub.masterKey
+                                        ? activeMasterTab === sub.masterKey
+                                        : activeAlokasiTab === sub.alokasiKey);
+                                    return (
+                                      <button
+                                        key={subKey}
+                                        type="button"
+                                        className={`dropdown-item ${isSubActive ? 'active' : ''}`}
+                                        onClick={() =>
+                                          handleSelectTab(
+                                            sub.id,
+                                            null,
+                                            sub.pembayaranKey || null,
+                                            sub.masterKey || null,
+                                            sub.alokasiKey || null
+                                          )
+                                        }
+                                      >
+                                        <span>{sub.label}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        }
+
+                        const isItemActive = item.reportKey
+                          ? activeTab === 'laporan' && activeReportTab === item.reportKey
+                          : activeTab === item.id;
+                        return (
                           <button
+                            key={item.reportKey || item.id}
                             type="button"
-                            className={`dropdown-item ${isParentActive ? 'active' : ''}`}
-                            onClick={() =>
-                              handleSelectTab(
-                                item.id,
-                                null,
-                                item.id === 'pembayaran_kios' ? 'tagihan_do' : null,
-                                item.id === 'master_data' ? 'kios' : null,
-                                item.id === 'alokasi' ? 'alokasi' : null
-                              )
-                            }
-                            aria-expanded={isSubOpen}
+                            className={`dropdown-item ${isItemActive ? 'active' : ''}`}
+                            onClick={() => handleSelectTab(item.id, item.reportKey || null)}
                           >
                             <span>{item.label}</span>
-                            <span style={{ fontSize: '11px', marginLeft: '10px', opacity: 0.85 }}>
-                              {isSubOpen ? '▾' : '▸'}
-                            </span>
+                            {item.badge !== undefined && (
+                              <span className="dropdown-item-badge">{item.badge}</span>
+                            )}
                           </button>
-                          {isSubOpen && (
-                            <div
-                              className="dropdown-menu"
-                              style={{
-                                position: 'absolute',
-                                top: 0,
-                                left: '100%',
-                                marginLeft: '2px',
-                                minWidth: '220px',
-                                zIndex: 1400,
-                              }}
-                            >
-                              {item.subItems.map((sub) => {
-                                const subKey = sub.pembayaranKey || sub.masterKey || sub.alokasiKey;
-                                const isSubActive =
-                                  activeTab === sub.id &&
-                                  (sub.pembayaranKey
-                                    ? activePembayaranTab === sub.pembayaranKey
-                                    : sub.masterKey
-                                    ? activeMasterTab === sub.masterKey
-                                    : activeAlokasiTab === sub.alokasiKey);
-                                return (
-                                  <button
-                                    key={subKey}
-                                    type="button"
-                                    className={`dropdown-item ${isSubActive ? 'active' : ''}`}
-                                    onClick={() =>
-                                      handleSelectTab(
-                                        sub.id,
-                                        null,
-                                        sub.pembayaranKey || null,
-                                        sub.masterKey || null,
-                                        sub.alokasiKey || null
-                                      )
-                                    }
-                                  >
-                                    <span>{sub.label}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-
-                    const isItemActive = item.reportKey
-                      ? activeTab === 'laporan' && activeReportTab === item.reportKey
-                      : activeTab === item.id;
-                    return (
-                      <button
-                        key={item.reportKey || item.id}
-                        type="button"
-                        className={`dropdown-item ${isItemActive ? 'active' : ''}`}
-                        onClick={() => handleSelectTab(item.id, item.reportKey || null)}
-                      >
-                        <span>{item.label}</span>
-                        {item.badge !== undefined && (
-                          <span className="dropdown-item-badge">{item.badge}</span>
-                        )}
-                      </button>
-                    );
-                  })}
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          );
-        })}
+              );
+            })}
 
-        {canSeeSettings && (
-          <button
-            type="button"
-            className={`menu-item ${activeTab === 'settings' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('settings')}
-          >
-            Pengaturan
-          </button>
-        )}
-      </nav>
+              {canSeeSettings && (
+                <button
+                  type="button"
+                  className={`menu-item ${activeTab === 'settings' ? 'active' : ''}`}
+                  onClick={() => handleSelectTab('settings')}
+                >
+                  Pengaturan
+                </button>
+              )}
+            </nav>
+
+            {/* User Profile Icon Dropdown (di sebelah kanan Pengaturan) */}
+            {currentUser && (
+              <div ref={profileRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => setOpenProfileMenu((prev) => !prev)}
+                  aria-label="Menu Profil Pengguna"
+                  aria-expanded={openProfileMenu}
+                  title={`${profileDisplayName}${profileJabatan ? ` • ${profileJabatan}` : ''}`}
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: openProfileMenu ? '#166534' : '#1a4d2e',
+                    border: '1px solid #22c55e',
+                    borderRadius: '50%',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    transition: 'background-color 0.16s ease, transform 0.14s ease',
+                  }}
+                >
+                  <User size={17} />
+                </button>
+
+                {openProfileMenu && (
+                  <div
+                    className="dropdown-menu"
+                    style={{
+                      right: 0,
+                      left: 'auto',
+                      minWidth: '210px',
+                      marginTop: '6px',
+                    }}
+                  >
+                    <div style={{ padding: '8px 14px', borderBottom: '1px solid #e5e7eb' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#111827' }}>
+                        {profileDisplayName}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '3px', flexWrap: 'wrap' }}>
+                        {profileJabatan && (
+                          <span style={{ fontSize: '11px', color: '#4b5563', fontWeight: 500 }}>
+                            {profileJabatan}
+                          </span>
+                        )}
+                        {roleInfo && (
+                          <span
+                            style={{
+                              backgroundColor: roleInfo.bg,
+                              color: roleInfo.color,
+                              padding: '1px 6px',
+                              borderRadius: '3px',
+                              fontWeight: 700,
+                              fontSize: '10px',
+                            }}
+                          >
+                            {roleInfo.label}
+                          </span>
+                        )}
+                        {isAdminLocked && (
+                          <span style={{ fontSize: '10px', color: '#15803d', fontWeight: 600 }}>
+                            ({currentUser.branch})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setOpenProfileMenu(false);
+                        if (onOpenProfile) onOpenProfile();
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <User size={14} />
+                        Profil Akun
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      style={{ color: '#dc2626' }}
+                      onClick={() => {
+                        setOpenProfileMenu(false);
+                        onLogout();
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <LogOut size={14} />
+                        Keluar
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </header>
   );
 }

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { History, Pencil, Trash2 } from 'lucide-react';
 import ModalKiosHistory from './ModalKiosHistory';
 import ImportModuleButton from './ImportModuleButton';
+import SearchInput from './SearchInput';
 
 export default function MasterDataView({ 
   selectedBranch,
@@ -58,7 +60,7 @@ export default function MasterDataView({
   });
 
   return (
-    <div>
+    <div className="fixed-table-page">
       <div className="page-header-box">
         <div>
           <h2 className="page-title">
@@ -119,15 +121,14 @@ export default function MasterDataView({
           )}
 
           <div className="table-toolbar">
-            <input 
-              type="text" 
-              placeholder="Cari nama kios / pemilik..." 
-              className="search-input" 
+            <SearchInput
+              placeholder="Cari nama kios / pemilik..."
               value={searchKios}
               onChange={(e) => setSearchKios(e.target.value)}
             />
             <span style={{ fontSize: '13px', color: '#6b7280' }}>Total: <strong>{filteredKiosks.length} Kios</strong></span>
           </div>
+          <div className="table-scroll-body">
           <table className="data-table">
             <thead>
               <tr>
@@ -145,7 +146,6 @@ export default function MasterDataView({
                     title="Pilih Semua Kios"
                   />
                 </th>
-                <th>Kode Kios</th>
                 <th>Nama Kios Pengecer</th>
                 <th>Pemilik</th>
                 <th>Kabupaten</th>
@@ -173,7 +173,6 @@ export default function MasterDataView({
                       }}
                     />
                   </td>
-                  <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{k.code || k.id}</td>
                   <td>
                     <span
                       style={{
@@ -196,24 +195,25 @@ export default function MasterDataView({
                   <td>{k.village || '-'}</td>
                   <td>{k.address || '-'}</td>
                   <td>{k.phone}</td>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => setHistoryKios(k)}>Riwayat</button>
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onEditKios(k)}>Edit</button>
-                      <button className="btn-danger" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onDeleteKios(k.id)}>Hapus</button>
+                  <td className="action-col" onClick={(e) => e.stopPropagation()}>
+                    <div className="action-group">
+                      <button className="btn-secondary action-btn-icon" onClick={() => setHistoryKios(k)} title="Riwayat" aria-label="Riwayat"><History size={13} /></button>
+                      <button className="btn-secondary action-btn-icon" onClick={() => onEditKios(k)} title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                      <button className="btn-danger action-btn-icon" onClick={() => onDeleteKios(k.id)} title="Hapus" aria-label="Hapus"><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>
               ))}
               {filteredKiosks.length === 0 && (
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
                     Belum ada kios. Klik "+ Tambah Kios" untuk menambah.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -251,15 +251,14 @@ export default function MasterDataView({
           )}
 
           <div className="table-toolbar">
-            <input 
-              type="text" 
-              placeholder="Cari nama supir / plat nomor..." 
-              className="search-input" 
+            <SearchInput
+              placeholder="Cari nama supir / plat nomor..."
               value={searchDriver}
               onChange={(e) => setSearchDriver(e.target.value)}
             />
             <span style={{ fontSize: '13px', color: '#6b7280' }}>Total: <strong>{filteredDrivers.length} Supir</strong></span>
           </div>
+          <div className="table-scroll-body">
           <table className="data-table">
             <thead>
               <tr>
@@ -311,10 +310,10 @@ export default function MasterDataView({
                     </span>
                   </td>
                   <td>{d.phone || '-'}</td>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onEditDriver(d)}>Edit</button>
-                      <button className="btn-danger" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onDeleteDriver(d.id)}>Hapus</button>
+                  <td className="action-col" onClick={(e) => e.stopPropagation()}>
+                    <div className="action-group">
+                      <button className="btn-secondary action-btn-icon" onClick={() => onEditDriver(d)} title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                      <button className="btn-danger action-btn-icon" onClick={() => onDeleteDriver(d.id)} title="Hapus" aria-label="Hapus"><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>
@@ -328,6 +327,7 @@ export default function MasterDataView({
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -355,15 +355,14 @@ export default function MasterDataView({
           )}
 
           <div className="table-toolbar">
-            <input 
-              type="text" 
-              placeholder="Cari nama supplier / produsen..." 
-              className="search-input" 
+            <SearchInput
+              placeholder="Cari nama supplier / produsen..."
               value={searchSupplier}
               onChange={(e) => setSearchSupplier(e.target.value)}
             />
             <span style={{ fontSize: '13px', color: '#6b7280' }}>Total: <strong>{filteredSuppliers.length} Supplier</strong></span>
           </div>
+          <div className="table-scroll-body">
           <table className="data-table">
             <thead>
               <tr>
@@ -409,10 +408,10 @@ export default function MasterDataView({
                   <td style={{ fontWeight: 700 }}>{s.name}</td>
                   <td>{s.contact}</td>
                   <td>{s.address}</td>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      <button className="btn-secondary" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onEditSupplier(s)}>Edit</button>
-                      <button className="btn-danger" style={{ fontSize: '11px', padding: '3px 7px' }} onClick={() => onDeleteSupplier(s.id)}>Hapus</button>
+                  <td className="action-col" onClick={(e) => e.stopPropagation()}>
+                    <div className="action-group">
+                      <button className="btn-secondary action-btn-icon" onClick={() => onEditSupplier(s)} title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                      <button className="btn-danger action-btn-icon" onClick={() => onDeleteSupplier(s.id)} title="Hapus" aria-label="Hapus"><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>
@@ -426,6 +425,7 @@ export default function MasterDataView({
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

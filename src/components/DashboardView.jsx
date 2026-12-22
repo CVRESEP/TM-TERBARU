@@ -3,6 +3,7 @@ import { formatDateDisplay } from '../utils/currency';
 import { getPenyaluranPaymentStats } from '../utils/paymentStats';
 import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
 import SearchableSelect from './SearchableSelect';
+import SearchInput from './SearchInput';
 
 export default function DashboardView({
   selectedBranch,
@@ -53,6 +54,26 @@ export default function DashboardView({
   const totalSalurVal = currentPenyaluran.reduce((s, i) => s + Number(i.totalAmount || 0), 0);
   const sisaQuotaTon = Math.max(0, totalPenebusanTon - totalDOTon);
   const stokGudangKitaTon = Math.max(0, totalDOTon - totalSalurTon);
+
+  const paymentSummary = useMemo(() => {
+    let totalTagihan = 0;
+    let terbayar = 0;
+    let sisa = 0;
+    currentPenyaluran.forEach((p) => {
+      if (!p) return;
+      const stats = getPenyaluranPaymentStats(p, payments);
+      totalTagihan += stats.totalTagihan;
+      terbayar += stats.terbayar;
+      sisa += stats.sisa;
+    });
+    const paidPct = totalTagihan > 0 ? Math.min(100, Math.round((terbayar / totalTagihan) * 100)) : 100;
+    return { totalTagihan, terbayar, sisa, paidPct };
+  }, [currentPenyaluran, payments]);
+
+  const branchKiosksCount = useMemo(
+    () => (kiosks || []).filter((k) => selectedBranch === 'ALL' || k.branch === selectedBranch).length,
+    [kiosks, selectedBranch]
+  );
 
   const formatRp = (v) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v || 0);
@@ -294,109 +315,105 @@ export default function DashboardView({
         )}
       </div>
 
-      {/* SHORTCUT BAR */}
+      {/* 5 WORKFLOW & SUMMARY CARDS */}
       <div
         style={{
-          backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '8px',
-          padding: '10px 14px',
-          marginBottom: '14px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          flexWrap: 'wrap',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+          gap: '10px',
+          marginBottom: '10px',
         }}
       >
-        <span style={{ fontSize: '12px', fontWeight: 700, color: '#475569', marginRight: '4px' }}>Aksi Cepat:</span>
-        <button
-          className="btn-primary"
-          style={{ fontSize: '12px', padding: '5px 11px', backgroundColor: '#1d4ed8' }}
-          onClick={() => onAddNew('penebusan')}
-        >
-          + Penebusan Baru
-        </button>
-        <span style={{ color: '#cbd5e1', fontWeight: 700 }}>→</span>
-        <button
-          className="btn-primary"
-          style={{ fontSize: '12px', padding: '5px 11px', backgroundColor: '#b45309' }}
-          onClick={() => onAddNew('do')}
-        >
-          + Pengeluaran DO
-        </button>
-        <span style={{ color: '#cbd5e1', fontWeight: 700 }}>→</span>
-        <button
-          className="btn-primary"
-          style={{ fontSize: '12px', padding: '5px 11px', backgroundColor: '#15803d' }}
-          onClick={() => onAddNew('penyaluran')}
-        >
-          + Penyaluran Kios
-        </button>
-
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
-          <button className="btn-secondary" style={{ fontSize: '12px' }} onClick={() => onAddNew('kios')}>
-            + Kios Baru
-          </button>
-          <button className="btn-secondary" style={{ fontSize: '12px' }} onClick={() => onAddNew('supplier')}>
-            + Supplier Baru
-          </button>
-        </div>
-      </div>
-
-      {/* 3 WORKFLOW CARDS */}
-      <div className="grid-3" style={{ gap: '12px', marginBottom: '14px' }}>
-        <div className="card" style={{ borderTop: '4px solid #1d4ed8', borderRadius: '8px', padding: '14px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#1d4ed8', letterSpacing: '0.5px' }}>TAHAP 1 — PENEBUSAN SUPPLIER</div>
-          <div style={{ fontSize: '24px', fontWeight: 800, margin: '4px 0', color: '#0f172a' }}>{totalPenebusanTon.toFixed(1)} Ton</div>
-          <div style={{ fontSize: '12px', color: '#475569', marginBottom: '10px' }}>Total Nilai: <strong>{formatRp(totalPenebusanVal)}</strong></div>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <button
-              style={{ flex: 1, fontSize: '12px', padding: '5px 0', backgroundColor: '#1d4ed8', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}
-              onClick={() => onAddNew('penebusan')}
-            >
-              + Input
-            </button>
-            <button className="btn-secondary" style={{ flex: 1, fontSize: '12px' }} onClick={() => onNavigate('penebusan')}>
-              Lihat Daftar
-            </button>
+        {[
+          {
+            color: '#1d4ed8',
+            title: 'TAHAP 1 — PENEBUSAN',
+            metric: `${totalPenebusanTon.toFixed(1)} Ton`,
+            subtitle: <>Total Nilai: <strong>{formatCompactRp(totalPenebusanVal)}</strong></>,
+            primaryLabel: '+ Input',
+            onPrimary: () => onAddNew('penebusan'),
+            secondaryLabel: 'Lihat Daftar',
+            onSecondary: () => onNavigate('penebusan'),
+          },
+          {
+            color: '#b45309',
+            title: 'TAHAP 2 — PENGELUARAN DO',
+            metric: `${totalDOTon.toFixed(1)} Ton`,
+            subtitle: <>Sisa Kuota: <strong>{sisaQuotaTon.toFixed(1)} Ton</strong></>,
+            primaryLabel: '+ Input',
+            onPrimary: () => onAddNew('do'),
+            secondaryLabel: 'Lihat Daftar',
+            onSecondary: () => onNavigate('pengeluaran_do'),
+          },
+          {
+            color: '#15803d',
+            title: 'TAHAP 3 — PENYALURAN',
+            metric: `${totalSalurTon.toFixed(1)} Ton`,
+            subtitle: <>Tagihan: <strong>{formatCompactRp(totalSalurVal)}</strong></>,
+            primaryLabel: '+ Input',
+            onPrimary: () => onAddNew('penyaluran'),
+            secondaryLabel: 'Lihat Daftar',
+            onSecondary: () => onNavigate('penyaluran_kios'),
+          },
+          {
+            color: '#0f766e',
+            title: 'TAHAP 4 — PEMBAYARAN',
+            metric: `${paymentSummary.paidPct}% Lunas`,
+            subtitle: <>Sisa Piutang: <strong>{formatCompactRp(paymentSummary.sisa)}</strong></>,
+            primaryLabel: 'Pembayaran',
+            onPrimary: () => onNavigate('pembayaran_kios'),
+            secondaryLabel: 'Laporan',
+            onSecondary: () => onNavigate('laporan'),
+          },
+          {
+            color: '#7c3aed',
+            title: 'STOK GUDANG & KIOS',
+            metric: `${stokGudangKitaTon.toFixed(1)} Ton`,
+            subtitle: <>Kios Terdaftar: <strong>{branchKiosksCount} Kios</strong></>,
+            primaryLabel: '+ Kios',
+            onPrimary: () => onAddNew('kios'),
+            secondaryLabel: 'Cek Stok',
+            onSecondary: () => onNavigate('stok_mutasi'),
+          },
+        ].map((card) => (
+          <div
+            key={card.title}
+            className="card"
+            style={{
+              borderTop: `3px solid ${card.color}`,
+              borderRadius: '6px',
+              padding: '8px 12px',
+              marginBottom: 0,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
+              <div style={{ fontSize: '10px', fontWeight: 700, color: card.color, letterSpacing: '0.4px' }}>{card.title}</div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{card.metric}</div>
+            </div>
+            <div style={{ fontSize: '11px', color: '#475569', margin: '3px 0 6px' }}>{card.subtitle}</div>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                style={{
+                  flex: 1,
+                  fontSize: '11px',
+                  padding: '3px 0',
+                  backgroundColor: card.color,
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                }}
+                onClick={card.onPrimary}
+              >
+                {card.primaryLabel}
+              </button>
+              <button className="btn-secondary" style={{ flex: 1, fontSize: '11px', padding: '3px 0' }} onClick={card.onSecondary}>
+                {card.secondaryLabel}
+              </button>
+            </div>
           </div>
-        </div>
-
-        <div className="card" style={{ borderTop: '4px solid #b45309', borderRadius: '8px', padding: '14px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#b45309', letterSpacing: '0.5px' }}>TAHAP 2 — PENGELUARAN DO</div>
-          <div style={{ fontSize: '24px', fontWeight: 800, margin: '4px 0', color: '#0f172a' }}>{totalDOTon.toFixed(1)} Ton</div>
-          <div style={{ fontSize: '12px', color: '#475569', marginBottom: '10px' }}>Sisa Kuota Supplier: <strong>{sisaQuotaTon.toFixed(1)} Ton</strong></div>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <button
-              style={{ flex: 1, fontSize: '12px', padding: '5px 0', backgroundColor: '#b45309', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}
-              onClick={() => onAddNew('do')}
-            >
-              + Input
-            </button>
-            <button className="btn-secondary" style={{ flex: 1, fontSize: '12px' }} onClick={() => onNavigate('pengeluaran_do')}>
-              Lihat Daftar
-            </button>
-          </div>
-        </div>
-
-        <div className="card" style={{ borderTop: '4px solid #15803d', borderRadius: '8px', padding: '14px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#15803d', letterSpacing: '0.5px' }}>TAHAP 3 — PENYALURAN KIOS</div>
-          <div style={{ fontSize: '24px', fontWeight: 800, margin: '4px 0', color: '#0f172a' }}>{totalSalurTon.toFixed(1)} Ton</div>
-          <div style={{ fontSize: '12px', color: '#475569', marginBottom: '10px' }}>
-            Total Tagihan: <strong>{formatCompactRp(totalSalurVal)}</strong> • Stok: <strong>{stokGudangKitaTon.toFixed(1)} Ton</strong>
-          </div>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <button
-              style={{ flex: 1, fontSize: '12px', padding: '5px 0', backgroundColor: '#15803d', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 700 }}
-              onClick={() => onAddNew('penyaluran')}
-            >
-              + Input
-            </button>
-            <button className="btn-secondary" style={{ flex: 1, fontSize: '12px' }} onClick={() => onNavigate('penyaluran_kios')}>
-              Lihat Daftar
-            </button>
-          </div>
-        </div>
+        ))}
       </div>
 
       {/* FILTER BAR UNTUK KEDUA GRAFIK KIOS */}
@@ -417,9 +434,7 @@ export default function DashboardView({
         <div style={{ flex: '1 1 260px' }}>
           <DateFilterBar filterState={kiosFilterState} setFilterState={setKiosFilterState} />
         </div>
-        <input
-          type="text"
-          className="search-input"
+        <SearchInput
           placeholder="Cari nama kios..."
           value={kiosSearch}
           onChange={(e) => setKiosSearch(e.target.value)}
