@@ -524,49 +524,49 @@ export default function EstimasiView({
 
       {/* KPI CARDS */}
       <div className="grid-4" style={{ marginBottom: '14px' }}>
-        <div className="card" style={{ borderLeft: '4px solid #1d4ed8' }}>
+        <div className="card" style={{ borderLeft: '4px solid #1d4ed8', marginBottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 700 }}>TARGET TONASE ALOKASI ({absorptionPct}%)</div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#1d4ed8', marginTop: '4px' }}>
+          <div style={{ fontSize: '20px', fontWeight: 800, color: '#1d4ed8', marginTop: '6px' }}>
             {formatTon(estimationData.totals.targetTon)} Ton
           </div>
-          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
             Total Alokasi: {formatTon(estimationData.totals.alokasiTon)} Ton | Realisasi: {formatTon(actualStats.realSalurTon)} Ton
           </div>
         </div>
 
-        <div className="card" style={{ borderLeft: '4px solid #0284c7' }}>
+        <div className="card" style={{ borderLeft: '4px solid #0284c7', marginBottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 700 }}>ESTIMASI OMZET PENJUALAN</div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#0369a1', marginTop: '4px' }}>
+          <div style={{ fontSize: '20px', fontWeight: 800, color: '#0369a1', marginTop: '6px' }}>
             {formatRp(estimationData.totals.estOmzet)}
           </div>
-          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
             Modal Tebus: {formatRp(estimationData.totals.estModalTebus)}
           </div>
         </div>
 
-        <div className="card" style={{ borderLeft: '4px solid #b45309' }}>
+        <div className="card" style={{ borderLeft: '4px solid #b45309', marginBottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 700 }}>ESTIMASI BIAYA ANGKUTAN &amp; UMUM</div>
-          <div style={{ fontSize: '20px', fontWeight: 800, color: '#b45309', marginTop: '4px' }}>
+          <div style={{ fontSize: '20px', fontWeight: 800, color: '#b45309', marginTop: '6px' }}>
             {formatRp(estimationData.totals.estBiayaAngkut + estimationData.estBiayaUmum)}
           </div>
-          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
             Angkut: {formatRp(estimationData.totals.estBiayaAngkut)} | Umum: {formatRp(estimationData.estBiayaUmum)}
           </div>
         </div>
 
-        <div className="card" style={{ borderLeft: `4px solid ${estimationData.estLabaBersihAkhir >= 0 ? '#15803d' : '#dc2626'}` }}>
+        <div className="card" style={{ borderLeft: `4px solid ${estimationData.estLabaBersihAkhir >= 0 ? '#15803d' : '#dc2626'}`, marginBottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 700 }}>ESTIMASI BUDGET / LABA BERSIH</div>
           <div
             style={{
               fontSize: '20px',
               fontWeight: 800,
               color: estimationData.estLabaBersihAkhir >= 0 ? '#15803d' : '#dc2626',
-              marginTop: '4px',
+              marginTop: '6px',
             }}
           >
             {formatRp(estimationData.estLabaBersihAkhir)}
           </div>
-          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
             Margin Kotor Pupuk: {formatRp(estimationData.totals.estMarginKotor)}
           </div>
         </div>
