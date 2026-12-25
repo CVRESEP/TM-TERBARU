@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRightCircle, Pencil, Printer, Trash2 } from 'lucide-react';
 import SearchInput from './SearchInput';
 import { formatDateDisplay } from '../utils/currency';
-import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
+import DateFilterBar, { matchesDateFilter, createDefaultDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
 import { usePagination } from '../utils/usePagination';
 import TablePagination from './TablePagination';
@@ -16,10 +16,7 @@ export default function PenebusanView({
   const [selectedIds, setSelectedIds] = useState([]);
   const [detailModalItem, setDetailModalItem] = useState(null);
   const [onlyRemaining, setOnlyRemaining] = useState(false);
-  const [filterState, setFilterState] = useState({
-    mode: 'all', dailyDate: '', startDate: '', endDate: '', month: '',
-    year: new Date().getFullYear().toString()
-  });
+  const [filterState, setFilterState] = useState(() => createDefaultDateFilter());
 
   const filtered = penebusanList.filter(item => {
     const matchBranch = selectedBranch === 'ALL' || item.branch === selectedBranch;

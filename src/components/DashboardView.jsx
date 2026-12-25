@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { formatDateDisplay } from '../utils/currency';
 import { getPenyaluranPaymentStats } from '../utils/paymentStats';
-import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
+import DateFilterBar, { matchesDateFilter, createDefaultDateFilter } from './DateFilterBar';
 import SearchableSelect from './SearchableSelect';
 import SearchInput from './SearchInput';
 
@@ -25,14 +25,7 @@ export default function DashboardView({
   const [chartTooltip, setChartTooltip] = useState(null);
   const [hoveredBarKey, setHoveredBarKey] = useState(null);
   const [hoveredLineIdx, setHoveredLineIdx] = useState(null);
-  const [kiosFilterState, setKiosFilterState] = useState({
-    mode: 'all',
-    dailyDate: '',
-    startDate: '',
-    endDate: '',
-    month: '',
-    year: new Date().getFullYear().toString(),
-  });
+  const [kiosFilterState, setKiosFilterState] = useState(() => createDefaultDateFilter());
 
   const currentPenebusan = useMemo(
     () => penebusanList.filter((item) => selectedBranch === 'ALL' || item.branch === selectedBranch),

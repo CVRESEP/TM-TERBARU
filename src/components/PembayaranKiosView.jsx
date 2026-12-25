@@ -5,7 +5,7 @@ import ModalDetailTransaksi from './ModalDetailTransaksi';
 import TablePagination from './TablePagination';
 import SearchableSelect from './SearchableSelect';
 import { formatCurrencyInput, parseCurrencyInput, formatDateDisplay, getCurrentTimeHHMMSS } from '../utils/currency';
-import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
+import DateFilterBar, { matchesDateFilter, createDefaultDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
 import { usePagination } from '../utils/usePagination';
 import { getPenyaluranPaymentStats as getPenyaluranPaymentStatsCentral } from '../utils/paymentStats';
@@ -59,18 +59,9 @@ export default function PembayaranKiosView({
   const [selectedDetailTrx, setSelectedDetailTrx] = useState(null);
 
   // Filter tanggal — per tab
-  const [filterStateRekap, setFilterStateRekap] = useState({
-    mode: 'all', dailyDate: '', startDate: '', endDate: '', month: '',
-    year: new Date().getFullYear().toString()
-  });
-  const [filterStateTagihan, setFilterStateTagihan] = useState({
-    mode: 'all', dailyDate: '', startDate: '', endDate: '', month: '',
-    year: new Date().getFullYear().toString()
-  });
-  const [filterStateRiwayat, setFilterStateRiwayat] = useState({
-    mode: 'all', dailyDate: '', startDate: '', endDate: '', month: '',
-    year: new Date().getFullYear().toString()
-  });
+  const [filterStateRekap, setFilterStateRekap] = useState(() => createDefaultDateFilter());
+  const [filterStateTagihan, setFilterStateTagihan] = useState(() => createDefaultDateFilter());
+  const [filterStateRiwayat, setFilterStateRiwayat] = useState(() => createDefaultDateFilter());
   
   // Per-Kios Deposit Deduction Map: { [kiosId]: boolean }
   const [kiosDeductMap, setKiosDeductMap] = useState({});
@@ -810,18 +801,67 @@ export default function PembayaranKiosView({
           </div>
         );
 
+        const SUB_MENU_TABS = [
+          { key: 'tagihan_do', label: 'Tagihan per No. DO' },
+          { key: 'rekap_kios', label: 'Rekap per Kios' },
+          { key: 'riwayat', label: 'Riwayat Pelunasan & Deposit' },
+        ];
+
+        const renderFilterAndSubTabs = (tabFilterState, setTabFilterState, colsConfig) => (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+            <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+              <DateFilterBar filterState={tabFilterState} setFilterState={setTabFilterState} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                backgroundColor: '#f1f5f9',
+                padding: '4px',
+                borderRadius: '6px',
+                border: '1px solid #cbd5e1',
+                flexWrap: 'wrap'
+              }}>
+                {SUB_MENU_TABS.map((tab) => {
+                  const isActive = activeTabSection === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setActiveTabSection(tab.key)}
+                      style={{
+                        padding: '6px 12px',
+                        fontSize: '12.5px',
+                        fontWeight: isActive ? 700 : 600,
+                        borderRadius: '4px',
+                        border: 'none',
+                        cursor: 'pointer',
+                        backgroundColor: isActive ? '#15803d' : 'transparent',
+                        color: isActive ? '#ffffff' : '#334155',
+                        whiteSpace: 'nowrap',
+                        transition: 'background-color 0.15s ease, color 0.15s ease'
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {colsConfig?.hasCustomWidths && (
+                <button type="button" className="btn-secondary" style={{ fontSize: '11px', padding: '6px 10px' }} onClick={colsConfig.resetWidths}>
+                  ↺ Reset Lebar Kolom
+                </button>
+              )}
+            </div>
+          </div>
+        );
+
         return (
           <>
       {activeTabSection === 'rekap_kios' && (
         <div className="table-container">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <DateFilterBar filterState={filterStateRekap} setFilterState={setFilterStateRekap} />
-            {rekapCols.hasCustomWidths && (
-              <button type="button" className="btn-secondary" style={{ fontSize: '11px', padding: '4px 8px' }} onClick={rekapCols.resetWidths}>
-                ↺ Reset Lebar Kolom
-              </button>
-            )}
-          </div>
+          {renderFilterAndSubTabs(filterStateRekap, setFilterStateRekap, rekapCols)}
           {renderSearchToolbar(<>Rekap per Kios: <strong>{filteredKiosks.length} Kios</strong></>)}
           <div className="table-scroll-body">
           <table className="data-table" style={{ tableLayout: rekapCols.hasCustomWidths ? 'fixed' : undefined }}>
@@ -976,14 +1016,7 @@ export default function PembayaranKiosView({
       {/* ─── TAB 2: TAGIHAN PER NO DO ─── */}
       {activeTabSection === 'tagihan_do' && (
         <div className="table-container">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <DateFilterBar filterState={filterStateTagihan} setFilterState={setFilterStateTagihan} />
-            {tagihanCols.hasCustomWidths && (
-              <button type="button" className="btn-secondary" style={{ fontSize: '11px', padding: '4px 8px' }} onClick={tagihanCols.resetWidths}>
-                ↺ Reset Lebar Kolom
-              </button>
-            )}
-          </div>
+          {renderFilterAndSubTabs(filterStateTagihan, setFilterStateTagihan, tagihanCols)}
           {renderSearchToolbar(<>Tagihan per No. DO: <strong>{filteredPenyaluran.length} DO</strong></>)}
           <div className="table-scroll-body">
           <table className="data-table" style={{ tableLayout: tagihanCols.hasCustomWidths ? 'fixed' : undefined }}>
@@ -1143,14 +1176,7 @@ export default function PembayaranKiosView({
       {/* ─── TAB 3: RIWAYAT PELUNASAN & DEPOSIT ─── */}
       {activeTabSection === 'riwayat' && (
         <div className="table-container">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <DateFilterBar filterState={filterStateRiwayat} setFilterState={setFilterStateRiwayat} />
-            {riwayatCols.hasCustomWidths && (
-              <button type="button" className="btn-secondary" style={{ fontSize: '11px', padding: '4px 8px' }} onClick={riwayatCols.resetWidths}>
-                ↺ Reset Lebar Kolom
-              </button>
-            )}
-          </div>
+          {renderFilterAndSubTabs(filterStateRiwayat, setFilterStateRiwayat, riwayatCols)}
 
           {/* SUMMARY TOTAL PENERIMAAN SESUAI FILTER */}
           {(() => {

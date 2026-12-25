@@ -3,7 +3,7 @@ import { Wallet, Pencil, Printer, Trash2, CheckCircle2, AlertCircle } from 'luci
 import SearchInput from './SearchInput';
 import { formatDateDisplay } from '../utils/currency';
 import ModalKiosHistory from './ModalKiosHistory';
-import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
+import DateFilterBar, { matchesDateFilter, createDefaultDateFilter } from './DateFilterBar';
 import { useSortableTable, SortIcon } from '../utils/useSortableTable';
 import { usePagination } from '../utils/usePagination';
 import TablePagination from './TablePagination';
@@ -24,10 +24,7 @@ export default function PenyaluranKiosView({
   const [historyKios, setHistoryKios] = useState(null);
   const [detailModalItem, setDetailModalItem] = useState(null);
   const salurCols = useResizableColumns('tmb_col_widths_penyaluran_kios');
-  const [filterState, setFilterState] = useState({
-    mode: 'all', dailyDate: '', startDate: '', endDate: '', month: '',
-    year: new Date().getFullYear().toString()
-  });
+  const [filterState, setFilterState] = useState(() => createDefaultDateFilter());
 
   const filtered = penyaluranList.map(item => {
     const stats = getPenyaluranPaymentStats(item, payments);

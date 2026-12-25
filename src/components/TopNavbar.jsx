@@ -118,15 +118,7 @@ export default function TopNavbar({
       id: 'keuangan',
       label: 'Keuangan',
       items: [
-        {
-          id: 'pembayaran_kios',
-          label: 'Pembayaran Kios',
-          subItems: [
-            { id: 'pembayaran_kios', pembayaranKey: 'tagihan_do', label: 'Tagihan per No. DO' },
-            { id: 'pembayaran_kios', pembayaranKey: 'rekap_kios', label: 'Rekap per Kios' },
-            { id: 'pembayaran_kios', pembayaranKey: 'riwayat', label: 'Riwayat Pelunasan & Deposit' },
-          ],
-        },
+        { id: 'pembayaran_kios', label: 'Pembayaran Kios' },
         { id: 'kas_angkutan', label: 'Kas Angkutan' },
         { id: 'kas_umum', label: 'Kas Umum' },
         { id: 'estimasi', label: 'Estimasi Budget' },
@@ -343,14 +335,6 @@ export default function TopNavbar({
                   <div
                     key={group.id}
                     className="nav-dropdown"
-                    onMouseEnter={() => {
-                      setOpenMenu(group.id);
-                      setOpenSubMenu(null);
-                    }}
-                    onMouseLeave={() => {
-                      setOpenMenu(null);
-                      setOpenSubMenu(null);
-                    }}
                   >
                     <button
                       type="button"
@@ -373,20 +357,12 @@ export default function TopNavbar({
                             <div
                               key={item.id}
                               style={{ position: 'relative' }}
-                              onMouseEnter={() => setOpenSubMenu(item.id)}
-                              onMouseLeave={() => setOpenSubMenu(null)}
                             >
                               <button
                                 type="button"
                                 className={`dropdown-item ${isParentActive ? 'active' : ''}`}
                                 onClick={() =>
-                                  handleSelectTab(
-                                    item.id,
-                                    null,
-                                    item.id === 'pembayaran_kios' ? 'tagihan_do' : null,
-                                    item.id === 'master_data' ? 'kios' : null,
-                                    item.id === 'alokasi' ? 'alokasi' : null
-                                  )
+                                  setOpenSubMenu((prev) => (prev === item.id ? null : item.id))
                                 }
                                 aria-expanded={isSubOpen}
                               >

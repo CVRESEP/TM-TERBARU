@@ -52,10 +52,24 @@ const MONTH_NAMES = [
   { val: '12', name: 'Desember' }
 ];
 
-const YEARS = ['2024', '2025', '2026', '2027', '2028', '2029', '2030'];
+const CURRENT_YEAR = new Date().getFullYear();
+const END_YEAR = Math.max(2030, CURRENT_YEAR + 2);
+const YEARS = Array.from({ length: END_YEAR - 2024 + 1 }, (_, i) => String(2024 + i));
+
+export function createDefaultDateFilter(overrides = {}) {
+  return {
+    mode: 'monthYear',
+    dailyDate: '',
+    startDate: '',
+    endDate: '',
+    month: '',
+    year: new Date().getFullYear().toString(),
+    ...overrides
+  };
+}
 
 export default function DateFilterBar({ filterState, setFilterState }) {
-  const mode = filterState.mode || 'all';
+  const mode = filterState.mode || 'monthYear';
 
   const handleModeChange = (newMode) => {
     setFilterState(prev => ({

@@ -50,7 +50,7 @@ export default function TablePagination({
       flexWrap: 'wrap',
       gap: '10px'
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13px', color: '#6b7280' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13px', color: '#6b7280', flexWrap: 'wrap' }}>
         <div>
           Halaman <strong>{currentPage}</strong> dari <strong>{totalPages}</strong> (Total: <strong>{totalItems}</strong> item)
         </div>
@@ -74,7 +74,7 @@ export default function TablePagination({
       </div>
 
       {totalPages > 1 && (
-        <div style={{ display: 'flex', gap: '4px' }}>
+        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
           <button 
             onClick={handlePrev}
             disabled={currentPage === 1}

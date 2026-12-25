@@ -326,12 +326,29 @@ body {
   border-radius: 4px;
   margin-bottom: 15px;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
   max-height: 70vh;
+  max-height: 70dvh;
 }
 
-@media (min-width: 769px) {
+.table-container:has(> .table-scroll-body) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: none;
+}
+
+.table-container > .table-scroll-body {
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  max-height: 65vh;
+  max-height: 65dvh;
+}
+
+@media (min-width: 1025px) and (min-height: 700px) and (hover: hover) and (pointer: fine) {
   body:has(.fixed-table-page) {
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
   }
 
@@ -400,6 +417,7 @@ body {
   .fixed-table-page .table-scroll-body {
     flex: 1;
     min-height: 0;
+    max-height: none;
     overflow: auto;
   }
 }
@@ -972,6 +990,35 @@ body {
 }
 
 /* ============================================================
+   TABLET RESPONSIVE LAYOUT (<= 1024px)
+   ============================================================ */
+@media (max-width: 1024px) {
+  .main-container {
+    margin: 12px 0;
+    padding: 0 12px;
+  }
+
+  .page-header-box {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .table-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .table-container > .table-scroll-body {
+    max-height: 60vh;
+    max-height: 60dvh;
+  }
+}
+
+/* ============================================================
    MOBILE / HP RESPONSIVE LAYOUT (<= 768px)
    ============================================================ */
 @media (max-width: 768px) {
@@ -1072,6 +1119,10 @@ body {
     align-items: stretch;
     gap: 8px;
     padding: 10px;
+  }
+
+  .search-input-wrap {
+    width: 100%;
   }
 
   .search-input,

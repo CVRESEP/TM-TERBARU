@@ -43,35 +43,39 @@ const SearchInput = React.forwardRef(function SearchInput({
         onChange={onChange}
         style={{
           ...style,
-          paddingRight: hasValue ? '28px' : style?.paddingRight,
+          paddingRight: hasValue ? '32px' : style?.paddingRight,
         }}
         {...rest}
       />
       {hasValue && (
         <button
           type="button"
+          className="search-clear-btn"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={handleClear}
           aria-label="Hapus pencarian"
           title="Hapus pencarian"
           style={{
             position: 'absolute',
             right: '6px',
-            top: '50%',
-            transform: 'translateY(-50%)',
+            top: 0,
+            bottom: 0,
+            margin: 'auto 0',
+            zIndex: 2,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: '18px',
-            height: '18px',
+            width: '20px',
+            height: '20px',
             padding: 0,
             border: 'none',
             borderRadius: '50%',
             backgroundColor: '#e2e8f0',
-            color: '#475569',
+            color: '#334155',
             cursor: 'pointer',
           }}
         >
-          <X size={12} />
+          <X size={13} strokeWidth={2.5} />
         </button>
       )}
     </div>

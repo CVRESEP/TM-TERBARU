@@ -5,7 +5,7 @@ import { getPenyaluranPaymentStats } from '../utils/paymentStats';
 import { resolveBranchCompanyName } from '../utils/companySettings';
 import ExportMenuButton from './ExportMenuButton';
 import { exportRowsToCsv, exportRowsToExcel, exportRowsToPdf } from '../utils/exportHelper';
-import DateFilterBar, { matchesDateFilter } from './DateFilterBar';
+import DateFilterBar, { matchesDateFilter, createDefaultDateFilter } from './DateFilterBar';
 
 const REPORT_LABELS = {
   harian: 'Laporan Harian (Tabel 1 & 2)',
@@ -36,14 +36,13 @@ export default function LaporanView({
   const today = new Date().toISOString().split('T')[0];
   const firstOfMonth = today.slice(0, 7) + '-01';
 
-  const [filterState, setFilterState] = useState({
-    mode: 'all',
-    dailyDate: today,
-    startDate: firstOfMonth,
-    endDate: today,
-    month: String(new Date().getMonth() + 1).padStart(2, '0'),
-    year: String(new Date().getFullYear()),
-  });
+  const [filterState, setFilterState] = useState(() =>
+    createDefaultDateFilter({
+      dailyDate: today,
+      startDate: firstOfMonth,
+      endDate: today,
+    })
+  );
   const [selectedDailyDate, setSelectedDailyDate] = useState(today);
 
   const formatRp = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
