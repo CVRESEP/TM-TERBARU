@@ -36,11 +36,18 @@ button:active:not(:disabled),
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--app-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
   background-color: var(--bg-color);
   color: var(--text-color);
   line-height: 1.4;
   font-size: 14px;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 /* TOP HEADER & MENU (MENU DI ATAS) */
@@ -913,11 +920,17 @@ body {
 
 @media print {
   body { 
+    font-family: var(--app-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif) !important;
     background: #ffffff !important; 
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
     font-size: 12pt !important;
+  }
+
+  .printable-document,
+  .printable-document * {
+    font-family: var(--app-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif) !important;
   }
 
   /* Hide UI elements that shouldn't appear on paper */

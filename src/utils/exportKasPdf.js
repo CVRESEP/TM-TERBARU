@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { formatDateDisplay } from './currency';
-import { resolveBranchCompanyName, resolveBranchDirectorName } from './companySettings';
+import { resolveBranchCompanyName, resolveBranchDirectorName, getActiveAppFontCss, GOOGLE_FONTS_LINK_URL } from './companySettings';
 
 const escapeHtml = (str) =>
   String(str ?? '')
@@ -373,10 +373,11 @@ export function buildKasReportHtml(report) {
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
+  <link rel="stylesheet" href="${GOOGLE_FONTS_LINK_URL}" />
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      font-family: ${getActiveAppFontCss()};
       color: #0f172a;
       margin: 0;
       padding: 20px;

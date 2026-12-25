@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { DEFAULT_SETTINGS, DEFAULT_USERS } from '../data/initialData';
 import ModalNotification from './ModalNotification';
 import ModalUser from './ModalUser';
+import { APP_FONT_OPTIONS, applyAppFont } from '../utils/companySettings';
 import SearchableSelect from './SearchableSelect';
 import { syncDataToTurso, fetchDataFromTurso } from '../services/tursoService';
 
@@ -251,6 +252,25 @@ export default function SettingsView({
               placeholder="cth: Bpk. Budi / Direktur Cabang 2"
             />
           </div>
+          <div className="form-group">
+            <label className="form-label">Font Tampilan Website (Preview Langsung)</label>
+            <SearchableSelect
+              value={formData.fontFamily || 'system'}
+              onChange={(e) => {
+                const nextFont = e.target.value;
+                handleChange('fontFamily', nextFont);
+                applyAppFont(nextFont);
+              }}
+              options={APP_FONT_OPTIONS.map((f) => ({
+                value: f.key,
+                label: f.label,
+              }))}
+            />
+            <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '4px' }}>
+              Pilih font untuk langsung melihat bentuknya di seluruh halaman, lalu klik <strong>Simpan Pengaturan</strong> untuk menyimpan permanen.
+            </div>
+          </div>
+
           <div className="form-group">
             <label className="form-label">Batas Waktu Login Otomatis (Auto-Logout Saat Tidak Aktif)</label>
             <SearchableSelect

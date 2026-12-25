@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { getActiveAppFontCss, GOOGLE_FONTS_LINK_URL } from './companySettings';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -90,12 +91,13 @@ function buildRowsReportHtml({ headers, body, numericCols, title, subtitle, file
 <head>
 <meta charset="utf-8" />
 <title>${escapeHtml(fileName || title)}</title>
+<link rel="stylesheet" href="${GOOGLE_FONTS_LINK_URL}" />
 <style>
   * { box-sizing: border-box; }
   body {
     margin: 0;
     padding: 20px 24px;
-    font-family: Helvetica, Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: ${getActiveAppFontCss()};
     color: #0f172a;
     background: #ffffff;
     font-size: 11px;

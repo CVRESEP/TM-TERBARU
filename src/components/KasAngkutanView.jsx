@@ -156,6 +156,7 @@ export default function KasAngkutanView({
   const [uraian, setUraian] = useState('');
 
   // Cost Breakdown Fields
+  const [manualNominal, setManualNominal] = useState('0');
   const [adminCost, setAdminCost] = useState('0');
   const [uangMakanCost, setUangMakanCost] = useState('0');
   const [palangCost, setPalangCost] = useState('0');
@@ -167,8 +168,10 @@ export default function KasAngkutanView({
 
   const formatRp = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
 
-  // Auto-calculated Total Nominal sum
-  const totalNominal = 
+  const hasDoAndPenyaluran = Boolean(doNo && penyaluranNo);
+
+  // Auto-calculated Total Nominal sum from breakdown
+  const breakdownNominal = 
     parseCurrencyInput(adminCost) +
     parseCurrencyInput(uangMakanCost) +
     parseCurrencyInput(palangCost) +
@@ -177,6 +180,10 @@ export default function KasAngkutanView({
     parseCurrencyInput(lemburCost) +
     parseCurrencyInput(helperCost) +
     parseCurrencyInput(lainLainCost);
+
+  const totalNominal = hasDoAndPenyaluran
+    ? breakdownNominal
+    : parseCurrencyInput(manualNominal);
 
   const filtered = kasAngkutanList.filter(item => {
     const matchBranch = selectedBranch === 'ALL' || (item.kabupaten || item.branch || '').toUpperCase() === selectedBranch.toUpperCase();
@@ -222,10 +229,47 @@ export default function KasAngkutanView({
   const { masuk: totalPemasukan, keluar: totalPengeluaran } = calcRawTotals(filtered);
   const saldoKas = totalPemasukan - totalPengeluaran;
 
+  const resetBreakdownCosts = () => {
+    setAdminCost('0');
+    setUangMakanCost('0');
+    setPalangCost('0');
+    setSolarCost('0');
+    setUpahSopirCost('0');
+    setLemburCost('0');
+    setHelperCost('0');
+    setLainLainCost('0');
+  };
+
+  const clearAutoSelectionFields = () => {
+    setKiosName('');
+    setDriverName('');
+    setUraian('');
+    resetBreakdownCosts();
+  };
+
+  const handleSelectDo = (selectedDo) => {
+    setDoNo(selectedDo);
+    if (!selectedDo) {
+      setPenyaluranNo('');
+      clearAutoSelectionFields();
+    } else if (penyaluranNo) {
+      const stillMatches = penyaluranList.some(
+        (s) => (s.penyaluranNo || s.doNo || s.id) === penyaluranNo && s.doNo === selectedDo
+      );
+      if (!stillMatches) {
+        setPenyaluranNo('');
+        clearAutoSelectionFields();
+      }
+    }
+  };
+
   // Auto-fill form when a Penyaluran transaction is selected
   const handleSelectPenyaluran = (refNo) => {
     setPenyaluranNo(refNo);
-    if (!refNo) return;
+    if (!refNo) {
+      clearAutoSelectionFields();
+      return;
+    }
 
     const foundSalur = penyaluranList.find(s => (s.penyaluranNo || s.doNo || s.id) === refNo || s.id === refNo);
     if (foundSalur) {
@@ -377,6 +421,8 @@ export default function KasAngkutanView({
       setKiosName(item.kiosName || '');
       setDriverName(item.driverName || '');
       setUraian(item.uraian || item.description || '');
+      const existingNominal = Number(item.nominal ?? item.amount ?? item.totalNominal ?? 0);
+      setManualNominal(formatCurrencyInput(existingNominal));
       setAdminCost(formatCurrencyInput(pickCost('admin', 'adminFee', 'adminCost')));
       setUangMakanCost(formatCurrencyInput(pickCost('uangMakan', 'mealFee', 'uangMakanCost', 'makan')));
       setPalangCost(formatCurrencyInput(pickCost('palang', 'palangFee', 'palangCost')));
@@ -396,16 +442,8 @@ export default function KasAngkutanView({
       setKiosName('');
       setDriverName('');
       setUraian('');
-
-      // Apply initial defaults if available
-      setAdminCost(formatCurrencyInput(getItemDefaultRate('admin', 'adminRate', defaultKab)));
-      setUangMakanCost(formatCurrencyInput(getItemDefaultRate('uangMakan', 'uangMakanRate', defaultKab)));
-      setPalangCost(formatCurrencyInput(getItemDefaultRate('palang', 'palangRate', defaultKab)));
-      setSolarCost(formatCurrencyInput(getItemDefaultRate('solar', 'solarRate', defaultKab)));
-      setUpahSopirCost(formatCurrencyInput(getItemDefaultRate('upahSopir', 'upahSopirRate', defaultKab)));
-      setLemburCost(formatCurrencyInput(getItemDefaultRate('lembur', 'lemburRate', defaultKab)));
-      setHelperCost(formatCurrencyInput(getItemDefaultRate('helper', 'helperRate', defaultKab)));
-      setLainLainCost('0');
+      setManualNominal('0');
+      resetBreakdownCosts();
     }
     setIsModalOpen(true);
   };
@@ -417,14 +455,14 @@ export default function KasAngkutanView({
       return;
     }
 
-    const adminVal = parseCurrencyInput(adminCost);
-    const uangMakanVal = parseCurrencyInput(uangMakanCost);
-    const palangVal = parseCurrencyInput(palangCost);
-    const solarVal = parseCurrencyInput(solarCost);
-    const upahSopirVal = parseCurrencyInput(upahSopirCost);
-    const lemburVal = parseCurrencyInput(lemburCost);
-    const helperVal = parseCurrencyInput(helperCost);
-    const lainLainVal = parseCurrencyInput(lainLainCost);
+    const adminVal = hasDoAndPenyaluran ? parseCurrencyInput(adminCost) : 0;
+    const uangMakanVal = hasDoAndPenyaluran ? parseCurrencyInput(uangMakanCost) : 0;
+    const palangVal = hasDoAndPenyaluran ? parseCurrencyInput(palangCost) : 0;
+    const solarVal = hasDoAndPenyaluran ? parseCurrencyInput(solarCost) : 0;
+    const upahSopirVal = hasDoAndPenyaluran ? parseCurrencyInput(upahSopirCost) : 0;
+    const lemburVal = hasDoAndPenyaluran ? parseCurrencyInput(lemburCost) : 0;
+    const helperVal = hasDoAndPenyaluran ? parseCurrencyInput(helperCost) : 0;
+    const lainLainVal = hasDoAndPenyaluran ? parseCurrencyInput(lainLainCost) : 0;
 
     const payload = {
       id: editingItem ? editingItem.id : `KAS-ANGKUT-${Date.now()}`,
@@ -854,8 +892,10 @@ export default function KasAngkutanView({
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>NO DO</label>
                   <SearchableSelect
                     value={doNo}
-                    onChange={(e) => setDoNo(e.target.value)}
+                    onChange={(e) => handleSelectDo(e.target.value)}
                     placeholder="-- Pilih No. DO --"
+                    allowEmpty
+                    emptyLabel="-- Tanpa No. DO (Input Manual) --"
                     options={availableDoList.map(d => ({
                       value: d.doNo,
                       label: d.doNo,
@@ -875,6 +915,8 @@ export default function KasAngkutanView({
                     value={penyaluranNo}
                     onChange={(e) => handleSelectPenyaluran(e.target.value)}
                     placeholder="-- Pilih No. Penyaluran --"
+                    allowEmpty
+                    emptyLabel="-- Tanpa No. Penyaluran (Input Manual) --"
                     options={(doNo ? availablePenyaluranList.filter(s => s.doNo === doNo) : availablePenyaluranList).map(s => ({
                       value: s.penyaluranNo || s.doNo || s.id,
                       label: s.penyaluranNo || s.doNo || s.id,
@@ -906,18 +948,23 @@ export default function KasAngkutanView({
               {/* Row 4: NAMA SOPIR */}
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>NAMA SOPIR</label>
-                <input 
-                  type="text" 
-                  className="search-input" 
-                  placeholder="Nama Sopir..." 
-                  style={{ width: '100%', fontWeight: 600 }} 
-                  value={driverName} 
-                  onChange={(e) => setDriverName(e.target.value)} 
-                  list="driver-options"
+                <SearchableSelect
+                  value={driverName}
+                  onChange={(e) => setDriverName(e.target.value)}
+                  placeholder="-- Pilih Nama Sopir --"
+                  allowEmpty
+                  emptyLabel="-- Tanpa Sopir --"
+                  options={[
+                    ...(driverName && !availableDrivers.some((d) => d.name === driverName)
+                      ? [{ value: driverName, label: driverName, sublabel: 'Sopir terpilih' }]
+                      : []),
+                    ...availableDrivers.map((d) => ({
+                      value: d.name,
+                      label: d.name,
+                      sublabel: d.vehiclePlate ? `Armada: ${d.vehiclePlate}` : (d.branch || ''),
+                    })),
+                  ]}
                 />
-                <datalist id="driver-options">
-                  {availableDrivers.map(d => <option key={d.id} value={d.name} />)}
-                </datalist>
               </div>
 
               {/* Row 5: URAIAN */}
@@ -935,17 +982,33 @@ export default function KasAngkutanView({
 
               {/* Row 6: NOMINAL (TOTAL) */}
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>NOMINAL (TOTAL JUMLAH BIAYA)</label>
+                <label style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>
+                  NOMINAL (TOTAL JUMLAH BIAYA)
+                </label>
                 <input 
                   type="text" 
                   className="search-input" 
-                  readOnly 
-                  style={{ width: '100%', fontSize: '15px', fontWeight: 800, backgroundColor: '#f9fafb', color: '#15803d' }} 
-                  value={formatCurrencyInput(totalNominal)} 
+                  readOnly={hasDoAndPenyaluran}
+                  placeholder={hasDoAndPenyaluran ? '' : 'Masukkan nominal biaya...'}
+                  style={{
+                    width: '100%',
+                    fontSize: '15px',
+                    fontWeight: 800,
+                    backgroundColor: hasDoAndPenyaluran ? '#f9fafb' : '#ffffff',
+                    color: '#15803d'
+                  }} 
+                  value={hasDoAndPenyaluran ? formatCurrencyInput(breakdownNominal) : manualNominal}
+                  onChange={hasDoAndPenyaluran ? undefined : (e) => setManualNominal(formatCurrencyInput(e.target.value))}
                 />
+                {!hasDoAndPenyaluran && (
+                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
+                    Mode input manual aktif karena No. DO dan No. Penyaluran belum dipilih keduanya.
+                  </div>
+                )}
               </div>
 
-              {/* COST BREAKDOWN GRID (EXACT SCREENSHOT INPUTS) */}
+              {/* COST BREAKDOWN GRID (HANYA SAAT NO DO & NO PENYALURAN TERPILIH) */}
+              {hasDoAndPenyaluran && (
               <div style={{
                 backgroundColor: '#f8fafc', padding: '14px', borderRadius: '6px', border: '1px solid #e2e8f0',
                 display: 'flex', flexDirection: 'column', gap: '12px'
@@ -1000,6 +1063,7 @@ export default function KasAngkutanView({
                   </div>
                 </div>
               </div>
+              )}
 
               {/* FOOTER BUTTONS */}
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
@@ -1297,108 +1361,140 @@ export default function KasAngkutanView({
                 </div>
               </div>
 
-              {detailPenyaluranModal.penyaluranData ? (
-                <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '14px 16px' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '10px' }}>
-                    DATA SPESIFIK PENYALURAN (PENYALURAN KIOS)
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '13px' }}>
-                    <div><strong>Jenis Pupuk:</strong> <span>{detailPenyaluranModal.penyaluranData.fertilizerName || '-'}</span></div>
-                    <div><strong>Kuantitas:</strong> <span style={{ fontWeight: 800, color: '#0369a1' }}>{detailPenyaluranModal.penyaluranData.qtyTon || detailPenyaluranModal.penyaluranData.qty || 0} TON</span></div>
-                    <div><strong>Harga / Ton:</strong> <span>{formatRp(detailPenyaluranModal.penyaluranData.pricePerTon)}</span></div>
-                    <div><strong>Total Tagihan Kios:</strong> <span style={{ fontWeight: 800, color: '#166534' }}>{formatRp(detailPenyaluranModal.penyaluranData.totalAmount)}</span></div>
-                    <div><strong>Status Pelunasan:</strong> 
-                      <span style={{
-                        marginLeft: '6px',
-                        backgroundColor: detailPenyaluranModal.penyaluranData.paymentStatus === 'Lunas' ? '#dcfce7' : '#fef3c7',
-                        color: detailPenyaluranModal.penyaluranData.paymentStatus === 'Lunas' ? '#15803d' : '#b45309',
-                        padding: '2px 8px', borderRadius: '4px', fontWeight: 800, fontSize: '11px'
-                      }}>
-                        {detailPenyaluranModal.penyaluranData.paymentStatus || 'Tempo'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', padding: '12px', fontSize: '12px', color: '#92400e' }}>
-                  Data induk Penyaluran Kios untuk <strong>{detailPenyaluranModal.kasItem?.penyaluranNo || 'transaksi ini'}</strong> tidak terdaftar di tabel penyaluran utama, namun berikut adalah rincian catatan kas ini:
-                  <div style={{ marginTop: '6px', fontWeight: 700, fontFamily: 'monospace', backgroundColor: '#fff', padding: '6px', borderRadius: '4px', border: '1px solid #fcd34d' }}>
-                    {detailPenyaluranModal.kasItem?.uraian || detailPenyaluranModal.kasItem?.description || '-'}
-                  </div>
-                </div>
-              )}
-
-              {/* Rincian Beban Kas Angkutan */}
               {(() => {
                 const k = detailPenyaluranModal.kasItem || {};
-                const p = detailPenyaluranModal.penyaluranData || {};
-                const getVal = (...keys) => {
-                  for (let key of keys) {
-                    if (k[key] !== undefined && k[key] !== null && k[key] !== '') {
-                      const num = Number(k[key]);
-                      if (!isNaN(num) && num > 0) return num;
-                    }
-                  }
-                  return 0;
-                };
-                const totalNom = Number(k.nominal || k.amount || k.totalCost || 0);
+                const p = detailPenyaluranModal.penyaluranData || null;
+                const descText = `${k.uraian || ''} ${k.description || ''} ${k.notes || ''}`;
+                const isTransferKas =
+                  String(k.id || '').startsWith('KA-TRF-') ||
+                  String(k.category || '').toLowerCase() === 'transfer kas' ||
+                  /transfer\s+(kas|dari|ke|saldo)/i.test(descText);
 
-                let adminVal = getVal('admin', 'adminFee', 'adminCost');
-                let solarVal = getVal('solar', 'solarFee', 'solarCost');
-                let upahSopirVal = getVal('upahSopir', 'driverWage', 'upahSopirCost', 'upah');
-                let uangMakanVal = getVal('uangMakan', 'mealFee', 'uangMakanCost', 'makan');
-                let palangVal = getVal('palang', 'palangFee', 'palangCost');
-                let lemburVal = getVal('lembur', 'overtimeFee', 'lemburCost');
-                let helperVal = getVal('helper', 'helperFee', 'helperCost');
-                let lainLainVal = getVal('lainLain', 'otherFee', 'lainLainCost', 'lain_lain');
-
-                // If sub-breakdown is 0 but totalNominal > 0, estimate from rates or qtyTon
-                const subTotal = adminVal + solarVal + upahSopirVal + uangMakanVal + palangVal + lemburVal + helperVal + lainLainVal;
-                if (subTotal === 0 && totalNom > 0) {
-                  const curRates = settings.transportRates || DEFAULT_TRANSPORT_RATES;
-                  const qtyTon = Number(p.qtyTon || p.qty || 0);
-                  
-                  if (qtyTon > 0) {
-                    const isPerTon = curRates.rateType === 'perTon';
-                    const mult = isPerTon ? qtyTon : 1;
-                    adminVal = Math.round((curRates.adminRate || 2000) * mult);
-                    solarVal = Math.round((curRates.solarRate || 4166.625) * mult);
-                    upahSopirVal = Math.round((curRates.upahSopirRate || 3500) * mult);
-                    uangMakanVal = Math.round((curRates.uangMakanRate || 0) * mult);
-                    palangVal = Math.round((curRates.palangRate || 0) * mult);
-                    lemburVal = Math.round((curRates.lemburRate || 0) * mult);
-                    helperVal = Math.round((curRates.helperRate || 0) * mult);
-                    
-                    // Adjust rounding difference to solar/upah if any
-                    const calculatedSum = adminVal + solarVal + upahSopirVal + uangMakanVal + palangVal + lemburVal + helperVal;
-                    if (calculatedSum !== totalNom) {
-                      const diff = totalNom - calculatedSum;
-                      solarVal += diff;
-                    }
-                  } else {
-                    // Default fallback distribution based on typical transport ratio (~21% Admin, ~43% Solar, ~36% Upah Sopir)
-                    adminVal = Math.round(totalNom * 0.207);
-                    upahSopirVal = Math.round(totalNom * 0.3627);
-                    solarVal = totalNom - adminVal - upahSopirVal;
-                  }
+                if (isTransferKas) {
+                  return (
+                    <div style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '14px 16px' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 800, color: '#334155', textTransform: 'uppercase', marginBottom: '6px' }}>
+                        RINCIAN TRANSFER KAS (GLOBAL)
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '8px' }}>
+                        Transaksi ini merupakan transfer saldo global antar kas, sehingga tidak memiliki perincian biaya angkutan (Admin, Solar, Upah Sopir, dll).
+                      </div>
+                      <div style={{ fontSize: '12.5px', fontWeight: 600, backgroundColor: '#ffffff', padding: '8px 10px', borderRadius: '4px', border: '1px solid #e2e8f0', color: '#1e293b' }}>
+                        {k.uraian || k.description || k.notes || '-'}
+                      </div>
+                    </div>
+                  );
                 }
 
                 return (
-                  <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '14px', backgroundColor: '#ffffff' }}>
-                    <div style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '8px' }}>
-                      RINCIAN ANGGARAN KAS ANGKUTAN (TOTAL: {formatRp(totalNom)})
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '8px', fontSize: '12px' }}>
-                      <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Admin: <strong>{formatRp(adminVal)}</strong></div>
-                      <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Solar: <strong>{formatRp(solarVal)}</strong></div>
-                      <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Upah Sopir: <strong>{formatRp(upahSopirVal)}</strong></div>
-                      <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Uang Makan: <strong>{formatRp(uangMakanVal)}</strong></div>
-                      <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Palang: <strong>{formatRp(palangVal)}</strong></div>
-                      <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Lembur: <strong>{formatRp(lemburVal)}</strong></div>
-                      <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Helper: <strong>{formatRp(helperVal)}</strong></div>
-                      <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Lain-Lain: <strong>{formatRp(lainLainVal)}</strong></div>
-                    </div>
-                  </div>
+                  <>
+                    {p ? (
+                      <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '14px 16px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '10px' }}>
+                          DATA SPESIFIK PENYALURAN (PENYALURAN KIOS)
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '13px' }}>
+                          <div><strong>Jenis Pupuk:</strong> <span>{p.fertilizerName || '-'}</span></div>
+                          <div><strong>Kuantitas:</strong> <span style={{ fontWeight: 800, color: '#0369a1' }}>{p.qtyTon || p.qty || 0} TON</span></div>
+                          <div><strong>Harga / Ton:</strong> <span>{formatRp(p.pricePerTon)}</span></div>
+                          <div><strong>Total Tagihan Kios:</strong> <span style={{ fontWeight: 800, color: '#166534' }}>{formatRp(p.totalAmount)}</span></div>
+                          <div><strong>Status Pelunasan:</strong> 
+                            <span style={{
+                              marginLeft: '6px',
+                              backgroundColor: p.paymentStatus === 'Lunas' ? '#dcfce7' : '#fef3c7',
+                              color: p.paymentStatus === 'Lunas' ? '#15803d' : '#b45309',
+                              padding: '2px 8px', borderRadius: '4px', fontWeight: 800, fontSize: '11px'
+                            }}>
+                              {p.paymentStatus || 'Tempo'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', padding: '12px', fontSize: '12px', color: '#92400e' }}>
+                        Data induk Penyaluran Kios untuk <strong>{k.penyaluranNo || 'transaksi ini'}</strong> tidak terdaftar di tabel penyaluran utama, namun berikut adalah rincian catatan kas ini:
+                        <div style={{ marginTop: '6px', fontWeight: 700, fontFamily: 'monospace', backgroundColor: '#fff', padding: '6px', borderRadius: '4px', border: '1px solid #fcd34d' }}>
+                          {k.uraian || k.description || '-'}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Rincian Beban Kas Angkutan */}
+                    {(() => {
+                      const getVal = (...keys) => {
+                        for (let key of keys) {
+                          if (k[key] !== undefined && k[key] !== null && k[key] !== '') {
+                            const num = Number(k[key]);
+                            if (!isNaN(num) && num > 0) return num;
+                          }
+                        }
+                        return 0;
+                      };
+                      const totalNom = Number(k.nominal || k.amount || k.totalCost || 0);
+
+                      let adminVal = getVal('admin', 'adminFee', 'adminCost');
+                      let solarVal = getVal('solar', 'solarFee', 'solarCost');
+                      let upahSopirVal = getVal('upahSopir', 'driverWage', 'upahSopirCost', 'upah');
+                      let uangMakanVal = getVal('uangMakan', 'mealFee', 'uangMakanCost', 'makan');
+                      let palangVal = getVal('palang', 'palangFee', 'palangCost');
+                      let lemburVal = getVal('lembur', 'overtimeFee', 'lemburCost');
+                      let helperVal = getVal('helper', 'helperFee', 'helperCost');
+                      let lainLainVal = getVal('lainLain', 'otherFee', 'lainLainCost', 'lain_lain');
+
+                      // If sub-breakdown is 0 but totalNominal > 0, only estimate from rates when both doNo & penyaluranNo exist and not pemasukan
+                      const isPemasukan = k.type === 'PEMASUKAN' || k.transactionType === 'Pemasukan';
+                      const hasRefDoAndSalur = Boolean(k.doNo && k.penyaluranNo);
+                      const subTotal = adminVal + solarVal + upahSopirVal + uangMakanVal + palangVal + lemburVal + helperVal + lainLainVal;
+                      if (!isPemasukan && hasRefDoAndSalur && subTotal === 0 && totalNom > 0) {
+                        const curRates = settings.transportRates || DEFAULT_TRANSPORT_RATES;
+                        const qtyTon = Number(p?.qtyTon || p?.qty || 0);
+                        
+                        if (qtyTon > 0) {
+                          const isPerTon = curRates.rateType === 'perTon';
+                          const mult = isPerTon ? qtyTon : 1;
+                          adminVal = Math.round((curRates.adminRate || 2000) * mult);
+                          solarVal = Math.round((curRates.solarRate || 4166.625) * mult);
+                          upahSopirVal = Math.round((curRates.upahSopirRate || 3500) * mult);
+                          uangMakanVal = Math.round((curRates.uangMakanRate || 0) * mult);
+                          palangVal = Math.round((curRates.palangRate || 0) * mult);
+                          lemburVal = Math.round((curRates.lemburRate || 0) * mult);
+                          helperVal = Math.round((curRates.helperRate || 0) * mult);
+                          
+                          // Adjust rounding difference to solar/upah if any
+                          const calculatedSum = adminVal + solarVal + upahSopirVal + uangMakanVal + palangVal + lemburVal + helperVal;
+                          if (calculatedSum !== totalNom) {
+                            const diff = totalNom - calculatedSum;
+                            solarVal += diff;
+                          }
+                        } else {
+                          // Default fallback distribution based on typical transport ratio (~21% Admin, ~43% Solar, ~36% Upah Sopir)
+                          adminVal = Math.round(totalNom * 0.207);
+                          upahSopirVal = Math.round(totalNom * 0.3627);
+                          solarVal = totalNom - adminVal - upahSopirVal;
+                        }
+                      }
+
+                      if ((isPemasukan || !hasRefDoAndSalur) && subTotal === 0) return null;
+
+                      return (
+                        <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '14px', backgroundColor: '#ffffff' }}>
+                          <div style={{ fontSize: '11px', fontWeight: 800, color: '#374151', textTransform: 'uppercase', marginBottom: '8px' }}>
+                            RINCIAN ANGGARAN KAS ANGKUTAN (TOTAL: {formatRp(totalNom)})
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '8px', fontSize: '12px' }}>
+                            <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Admin: <strong>{formatRp(adminVal)}</strong></div>
+                            <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Solar: <strong>{formatRp(solarVal)}</strong></div>
+                            <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Upah Sopir: <strong>{formatRp(upahSopirVal)}</strong></div>
+                            <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Uang Makan: <strong>{formatRp(uangMakanVal)}</strong></div>
+                            <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Palang: <strong>{formatRp(palangVal)}</strong></div>
+                            <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Lembur: <strong>{formatRp(lemburVal)}</strong></div>
+                            <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Helper: <strong>{formatRp(helperVal)}</strong></div>
+                            <div style={{ backgroundColor: '#f9fafb', padding: '6px 8px', borderRadius: '4px' }}>Lain-Lain: <strong>{formatRp(lainLainVal)}</strong></div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </>
                 );
               })()}
 

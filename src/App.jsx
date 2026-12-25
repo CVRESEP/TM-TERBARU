@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import TopNavbar from './components/TopNavbar';
-import { resolveBranchCompanyName } from './utils/companySettings';
+import { resolveBranchCompanyName, applyAppFont } from './utils/companySettings';
 import LoginPage from './components/LoginPage';
 import DashboardView from './components/DashboardView';
 import PenebusanView from './components/PenebusanView';
@@ -221,11 +221,12 @@ export default function App() {
   const syncEpochRef = useRef(0);
   const lastMutationAtRef = useRef(0);
 
-  // Sync browser tab title with companyName & appSubtitle from settings
+  // Sync browser tab title & font family from settings
   useEffect(() => {
     const company = resolveBranchCompanyName(settings, selectedBranch, DEFAULT_SETTINGS.companyName);
     const subtitle = settings?.appSubtitle || DEFAULT_SETTINGS.appSubtitle;
     document.title = subtitle ? `${company} - ${subtitle}` : company;
+    applyAppFont(settings?.fontFamily || 'system');
   }, [settings, selectedBranch]);
 
   // Restore session on first load (verify server session if Cloudflare Worker is active)
